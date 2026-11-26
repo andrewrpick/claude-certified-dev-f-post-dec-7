@@ -1,0 +1,114 @@
+# CCDV-F Version 1.1 Blueprint Taxonomy (Effective December 7, 2026)
+#
+# Domain names, weights, and scored_item_count are normative from docs/PRD.md.
+# The 24 starter skills below are aligned to the PRD's high-priority focus areas
+# and can be edited to match exact official exam guide skill titles as needed.
+
+blueprint:
+  version: "1.1"
+  effective_date: "2026-12-07"
+  total_items: 70
+  scored_items: 60
+  unscored_items: 10
+  time_limit_sec: 7200
+  passing_score: 720
+  min_scaled_score: 100
+  max_scaled_score: 1000
+  target_pace_sec: 103
+
+domains:
+  - id: applications_and_integration
+    name: Applications and Integration
+    weight: 0.20
+    scored_item_count: 12
+    skills:
+      - id: messages_api_and_streaming
+        name: Messages API, streaming events, and stop reasons
+      - id: files_and_batch_workflows
+        name: Files API and batch vs. realtime execution trade-offs
+      - id: api_error_handling_and_resilience
+        name: API error handling, rate limits, retries, and idempotency
+
+  - id: agents_and_workflows
+    name: Agents and Workflows
+    weight: 0.17
+    scored_item_count: 10
+    skills:
+      - id: workflow_vs_agent_selection
+        name: Deterministic workflow vs. autonomous agent architecture criteria
+      - id: managed_agents_and_sdk_hooks
+        name: Claude Managed Agents and Agent SDK lifecycle hooks
+      - id: agent_trace_diagnosis
+        name: Multi-turn agent execution trace diagnosis and loop recovery
+
+  - id: prompt_and_context_engineering
+    name: Prompt and Context Engineering
+    weight: 0.15
+    scored_item_count: 9
+    skills:
+      - id: long_session_context_management
+        name: Long-session context window management and compaction
+      - id: structured_outputs_and_schemas
+        name: Reliable structured outputs and schema conformance
+      - id: document_grounding_and_citations
+        name: Document grounding, citations, and attribution fidelity
+
+  - id: model_selection_and_optimization
+    name: Model Selection and Optimization
+    weight: 0.12
+    scored_item_count: 7
+    skills:
+      - id: adaptive_thinking_and_effort
+        name: Adaptive thinking budgets and effort level tuning
+      - id: model_tier_selection
+        name: Model tier selection across latency, capability, and cost
+      - id: prompt_caching_and_cost_levers
+        name: Prompt caching breakpoints, TTLs, and token cost optimization
+
+  - id: eval_testing_and_debugging
+    name: Eval, Testing, and Debugging
+    weight: 0.10
+    scored_item_count: 6
+    skills:
+      - id: golden_sets_and_behavioral_assertions
+        name: Golden datasets and deterministic behavioral assertions
+      - id: calibrated_llm_as_judge
+        name: Calibrated LLM-as-judge rubrics and grader validation
+      - id: failure_mode_analysis
+        name: Systematic failure mode taxonomy and regression debugging
+
+  - id: tools_and_mcp
+    name: Tools and MCP
+    weight: 0.10
+    scored_item_count: 6
+    skills:
+      - id: tool_design_and_error_recovery
+        name: Tool descriptions, input schemas, and structured error recovery
+      - id: client_vs_server_tools
+        name: Client-executed vs. server-executed tool orchestration
+      - id: mcp_transport_and_auth
+        name: MCP servers, stdio vs. HTTP transports, and authentication
+
+  - id: claude_code
+    name: Claude Code
+    weight: 0.08
+    scored_item_count: 5
+    skills:
+      - id: claude_code_surfaces_and_config
+        name: Claude Code surfaces (CLI/IDE/web), CLAUDE.md, and settings.json
+      - id: permissions_and_headless_modes
+        name: Permission modes, headless/CI execution, and output formats
+      - id: skills_and_hooks_automation
+        name: Claude Code Skills, hooks, and custom automation workflows
+
+  - id: security_and_safety
+    name: Security and Safety
+    weight: 0.08
+    scored_item_count: 5
+    skills:
+      - id: prompt_injection_and_guardrails
+        name: Prompt injection defense and deterministic guardrails
+      - id: least_privilege_and_hooks
+        name: Least-privilege tool access and security enforcement hooks
+      - id: secret_and_key_management
+        name: API key management, credential isolation, and safe logging

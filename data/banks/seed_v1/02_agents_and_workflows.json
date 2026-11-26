@@ -1,0 +1,861 @@
+{
+  "name": "CCDV-F v1.1 Seed Bank — Agents and Workflows",
+  "version": "1.1",
+  "description": "35 scenario-based CCDV-F v1.1 practice questions covering deterministic workflow vs. autonomous agent selection, Claude Managed Agents and Agent SDK lifecycle hooks, and multi-turn agent execution trace diagnosis.",
+  "questions": [
+    {
+      "id": "agt_001",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A localization team processes marketing copy through three fixed stages: (1) translate English to German, (2) verify every glossary term appears verbatim using a Python regex check, and (3) rewrite tone for executive readers. Which architecture is the best fit?",
+      "artifact_md": "```text\nInput Copy\n  -> [LLM Call 1: Translate EN -> DE]\n  -> [Code Gate: Verify approved glossary terms]\n  -> [LLM Call 2: Adjust executive tone]\n  -> Final German Copy\n```",
+      "options": [
+        "Prompt chaining with a deterministic programmatic gate between LLM calls, giving high predictability, bounded token cost, and clear failure isolation.",
+        "An open-ended autonomous agent equipped with a bash shell and web browser to decide its own translation pipeline.",
+        "A five-agent hierarchical swarm where separate agents debate the translation indefinitely until unanimous.",
+        "A single unguided LLM prompt that skips the Python glossary check so the model relies solely on memory."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. The task decomposes cleanly into a known, fixed sequence of steps with an exact programmatic validation gate. Prompt chaining maximizes reliability while minimizing latency and token unpredictability.",
+        "Incorrect. An open-ended autonomous agent adds unnecessary tool-loop latency, nondeterminism, and cost for a fixed 3-step pipeline.",
+        "Incorrect. Multi-agent debate is over-engineered for a deterministic translation workflow and risks unbounded turns.",
+        "Incorrect. Dropping deterministic code verification weakens compliance when a simple regex/dictionary check can enforce glossary accuracy deterministically."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_002",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A SaaS support system handles three very different ticket categories: password resets (high volume, simple), billing disputes (strict policy compliance), and deep API debugging (requires reading stack traces). Currently one massive system prompt handles all tickets on Claude Opus 4.6, inflating cost and degrading accuracy. Which workflow pattern best resolves this?",
+      "artifact_md": "| Ticket Type | Share | Ideal Model & Prompt |\n|---|---|---|\n| Password / Account FAQ | 60% | Haiku + concise KB prompt |\n| Billing Disputes | 25% | Sonnet + strict refund policy |\n| API / SDK Debugging | 15% | Sonnet/Opus + code diagnostic prompt |",
+      "options": [
+        "Evaluator-optimizer: let Opus rewrite every password reset three times until a grader approves.",
+        "Routing: use a fast classifier call (or lightweight model) to categorize each ticket and route it to a specialized prompt and cost-appropriate model tier.",
+        "Autonomous agent loop: give every ticket access to all billing, auth, and code tools in a single unconstrained loop.",
+        "Prompt chaining: run every ticket sequentially through the FAQ prompt, then the billing prompt, then the debugging prompt."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. Running iterative critique loops on Opus for simple password resets makes cost and latency even worse.",
+        "Correct. Routing classifies distinct input classes up front and dispatches each to a tailored prompt and model tier (e.g., Haiku for 60% FAQ traffic), improving both accuracy and unit economics.",
+        "Incorrect. Giving every support ticket unconstrained access to all tools increases cost, latency, and blast radius.",
+        "Incorrect. Running unrelated prompts sequentially wastes tokens and risks later prompts corrupting earlier correct answers."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_003",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A CI pipeline audits pull requests across three independent dimensions: (A) hardcoded credentials, (B) SQL injection patterns, and (C) missing authorization checks. Combining all three into one prompt causes the model to miss subtle auth bugs when a diff is large, and running them sequentially triples CI wait time. Which pattern directly addresses both accuracy and latency?",
+      "artifact_md": "```text\nPR Diff\n  ├──> [Reviewer A: Secrets & PII]\n  ├──> [Reviewer B: Injection Vulnerabilities]  --> Merge Findings\n  └──> [Reviewer C: AuthZ / Access Control]\n```",
+      "options": [
+        "Prompt chaining the three reviews sequentially so Reviewer C reads Reviewer A's full output.",
+        "An unconstrained autonomous agent that edits the PR directly without a fixed checklist.",
+        "Parallelization (sectioning): execute three focused, specialized LLM checks concurrently against the diff and aggregate their structured findings deterministically.",
+        "Routing: classify the PR into only one security category and skip the other two checks."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. Sequential chaining triples wall-clock latency even though the three security checks do not depend on one another.",
+        "Incorrect. An open-ended editing agent introduces unnecessary unpredictability for a well-defined static review checklist.",
+        "Correct. Parallelization via sectioning isolates each concern into a dedicated prompt for higher precision while executing concurrently to keep CI latency close to a single call.",
+        "Incorrect. A single PR can contain both an auth bug and a hardcoded secret; routing to only one check would create blind spots."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_004",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A content moderation pipeline flags borderline financial-advice claims in user-submitted posts. A single LLM pass achieves 88% recall on nuanced edge cases, which falls short of the 97% legal requirement, yet the review budget allows ~3 concurrent lightweight calls per post before human escalation. Which workflow pattern best increases confidence on these ambiguous decisions?",
+      "artifact_md": null,
+      "options": [
+        "Prompt chaining the same moderation prompt three times sequentially where each call sees only the previous label.",
+        "Orchestrator-workers spawning dynamic web research agents for every post.",
+        "Replacing the classifier with a single unguided agent loop with `max_turns=25`.",
+        "Parallelization (voting): run multiple independent moderation evaluations (e.g., varied perspectives/prompts) concurrently and escalate to human review whenever a configurable vote threshold is triggered."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Incorrect. Passing only a prior label sequentially causes anchoring bias and triples latency without independent verification.",
+        "Incorrect. Dynamic web research agents exceed latency/cost budgets and do not solve classification variance on the post text itself.",
+        "Incorrect. An open-ended 25-turn agent is slow, expensive, and ill-suited for a high-throughput classification gate.",
+        "Correct. Parallelization via voting runs multiple independent evaluations concurrently and combines their outputs with a calibrated threshold (e.g., escalate if >=1 or >=2 of 3 flag risk) to tune precision/recall trade-offs."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_005",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "An engineering lead is reviewing a proposal to replace a 4-step deterministic workflow with an autonomous tool-using agent for generating regulated insurance quotes. Which TWO engineering criteria strongly favor keeping a deterministic workflow over an autonomous agent? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "The optimal sequence of steps is completely unknown upfront and can only be discovered by exploring arbitrary files.",
+        "Strict auditability, reproducible control flow, and hard compliance gates must be guaranteed on every single execution.",
+        "Deterministic workflows automatically bypass all Anthropic API rate limits.",
+        "Predictable per-request token cost and tight P95 latency bounds are required, and the task decomposes into a well-defined sequence of steps.",
+        "Autonomous agents cannot call structured tools or read JSON responses."
+      ],
+      "correct_indices": [1, 3],
+      "rationales": [
+        "Incorrect. Unknown, dynamic step sequences that depend on environment exploration are actually the primary signal *for* an autonomous agent, not a fixed workflow.",
+        "Correct. Regulated processes requiring guaranteed execution order, auditable control flow, and deterministic code gates strongly favor explicit workflows.",
+        "Incorrect. Both workflows and agents share the same underlying API rate limits.",
+        "Correct. When subtasks are known upfront and cost/latency predictability matters, deterministic workflows avoid compounding multi-turn token growth and latency variance.",
+        "Incorrect. Autonomous agents routinely invoke structured tools and consume JSON tool results."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_006",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "You are building a migration assistant that upgrades deprecated internal SDK calls across a monorepo. Depending on the repository, a migration might touch 2 files or 18 files across Python, TypeScript, and Terraform—the exact list of subtasks cannot be hardcoded in advance, yet each file transformation can be delegated once identified and then synthesized into one migration report. Which pattern matches this requirement?",
+      "artifact_md": "```text\nMigration Request\n  -> [Orchestrator LLM: Analyze repo & plan N dynamic file tasks]\n        ├──> [Worker 1: Migrate billing/client.py]\n        ├──> [Worker 2: Migrate web/api.ts]\n        └──> [Worker N: Migrate infra/iam.tf]\n  -> [Synthesizer: Verify consistency & produce summary]\n```",
+      "options": [
+        "Orchestrator-workers: a central LLM dynamically determines the necessary subtasks at runtime, delegates them to worker LLM calls, and synthesizes the results.",
+        "Static parallelization (sectioning), because every repository has the exact same fixed set of 3 files.",
+        "Simple routing, because the request only needs to be sent to a single specialized model.",
+        "Zero-shot single prompt containing the entire monorepo concatenated into one message."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. Orchestrator-workers shines when subtasks cannot be predicted ahead of time and must be dynamically planned from the input, delegated to focused workers, and synthesized.",
+        "Incorrect. Static sectioning requires predefined, fixed subtasks known at design time; here the affected files vary per repo.",
+        "Incorrect. Routing dispatches an input to one specialized handler rather than decomposing and synthesizing multiple dynamic subtasks.",
+        "Incorrect. Stuffing an entire monorepo into one prompt overflows context limits and degrades edit precision."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_007",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A product team builds a technical blog-post generator that must match strict brand voice, technical accuracy, and reading-level criteria. Single-pass drafts are decent but routinely miss subtle style rules; however, when given explicit critique feedback from a rubric check, a second revision fixes nearly all defects. What architecture fits best?",
+      "artifact_md": "```text\nBrief -> [Generator LLM] -> Draft\n               ^              |\n               | (feedback)   v\n          [Evaluator LLM: Check rubric & pass/fail]\n                              | (pass or max_iters reached)\n                              v\n                        Approved Draft\n```",
+      "options": [
+        "Simple routing without any revision step.",
+        "Evaluator-optimizer loop with a clear grading rubric and a strict maximum iteration cap (e.g., 2–3 revisions) to bound cost and latency.",
+        "An unbounded evaluator loop with no iteration limit so it keeps revising forever until perfection.",
+        "Batch voting across 10 unrelated prompts without passing critique feedback back to the generator."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. Routing alone does not provide iterative refinement against the rubric.",
+        "Correct. Evaluator-optimizer is ideal when clear evaluation criteria exist and iterative feedback measurably improves output quality; capping iterations prevents infinite loops and runaway spend.",
+        "Incorrect. Unbounded loops risk infinite cycling on contradictory criteria and runaway token costs.",
+        "Incorrect. Voting selects among drafts rather than iteratively improving a draft using actionable critique."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_008",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A developer-productivity tool receives an open-ended GitHub issue reporting a flaky integration test in an unfamiliar repository. Resolving it requires searching code, running `pytest` to inspect failure traces, forming hypotheses, editing files, and re-running tests until green. Why is an autonomous agent loop more appropriate here than a rigid prompt chain?",
+      "artifact_md": null,
+      "options": [
+        "Autonomous agents always use fewer tokens than prompt chains.",
+        "Prompt chains cannot invoke LLMs that understand Python code.",
+        "The required number and sequence of diagnostic steps cannot be predicted in advance and depends on iterative ground-truth feedback from the environment (test runner, compiler, file search).",
+        "Autonomous agents eliminate the need for unit tests or permission guardrails."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. Autonomous agents typically consume *more* tokens due to multi-turn context accumulation across tool calls.",
+        "Incorrect. Prompt chains use the exact same underlying Claude models and handle code fine when steps are fixed.",
+        "Correct. Open-ended software debugging has unpredictable branching and relies directly on ground-truth environmental feedback (test outputs, stack traces) at each step—the textbook fit for an agent loop with proper sandboxing and turn limits.",
+        "Incorrect. Agents actually *require* strong ground-truth verification (tests) and guardrails precisely because they act autonomously."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_009",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "Production telemetry reveals the metrics below for an internal invoice-processing feature built as an autonomous ReAct agent. Every invoice actually follows the exact same 3 steps: extract JSON fields, validate totals in Python, and write to Postgres. What refactoring delivers the largest gain in cost, latency, and reliability?",
+      "artifact_md": "| Metric | Current Autonomous Agent | Target SLA |\n|---|---|---|\n| Avg LLM Turns / Invoice | 7.4 turns | <= 2 turns |\n| P95 Latency | 29.8 s | < 4.0 s |\n| Cost / 1,000 Invoices | $48.20 | < $6.00 |\n| Failure Mode | Occasionally skips SQL write or retries validation 4x | 100% deterministic write |",
+      "options": [
+        "Upgrade the agent to a more expensive model and raise `max_turns` from 10 to 30.",
+        "Add a second autonomous supervisor agent to watch the first agent process every invoice.",
+        "Keep the autonomous agent loop but remove all tool descriptions to save input tokens.",
+        "Replace the autonomous agent with a deterministic workflow: a single structured-output extraction call followed by deterministic Python validation and a deterministic Postgres write (with an optional targeted LLM retry only on schema validation failure)."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Incorrect. Raising model tier and `max_turns` worsens both cost ($48.20+) and latency (29.8s+) when the root cause is using an agent for a fixed pipeline.",
+        "Incorrect. Adding a second agent multiplies turns, latency, and failure surface.",
+        "Incorrect. Stripping tool descriptions causes more malformed tool calls and higher turn counts.",
+        "Correct. Because the control flow is completely fixed (extract -> validate -> persist), moving orchestration into deterministic code cuts turns from 7.4 to ~1, slashes latency and cost by ~8–10x, and guarantees the DB write never gets skipped."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_010",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "In a 3-step prompt chain that generates a SQL query (Step 1), explains it in plain English (Step 2), and formats a Slack card (Step 3), Step 1 occasionally outputs a `DROP TABLE` statement or invalid SQL syntax. Where and how should the guardrail be placed?",
+      "artifact_md": "```python\nsql = generate_sql(user_question)\n# <-- Where should validation occur?\nexplanation = explain_sql(sql)\nslack_card = format_slack_card(sql, explanation)\n```",
+      "options": [
+        "Insert a deterministic programmatic gate immediately after Step 1 that parses the SQL AST (allowing read-only `SELECT` only and validating syntax) before Steps 2 and 3 execute, short-circuiting or retrying Step 1 on violation.",
+        "Ask Step 3's Slack formatting prompt to politely remind the user not to run destructive SQL.",
+        "Run Steps 1, 2, and 3 in parallel so the Slack card is ready even if Step 1 is invalid.",
+        "Move the SQL safety check into the Slack webhook client after the query has already executed."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. Programmatic gates between prompt-chain steps catch deterministic invariant violations early (via AST/read-only validation), preventing unsafe SQL and avoiding wasted tokens on downstream steps.",
+        "Incorrect. Relying on a downstream prompt reminder neither blocks invalid SQL nor stops unsafe execution.",
+        "Incorrect. Steps 2 and 3 depend on Step 1's output and cannot run in parallel with it.",
+        "Incorrect. Checking safety after execution defeats the purpose of preventing destructive queries."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_011",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "An architect is choosing between **Parallelization (sectioning)** and **Orchestrator-Workers** for a research-report generator. Which TWO statements accurately distinguish the two patterns? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "In Parallelization (sectioning), the subtasks are predefined and fixed in application code, whereas in Orchestrator-Workers, an orchestrator LLM dynamically decides the subtasks based on the specific input.",
+        "Parallelization (sectioning) can only run one LLM call at a time, whereas Orchestrator-Workers always runs sequentially.",
+        "Orchestrator-Workers never requires a synthesis step because worker outputs are returned raw to the user.",
+        "Parallelization (sectioning) requires at least three separate Claude model families to work.",
+        "Orchestrator-Workers adds an extra planning LLM call (and dynamic variance in worker count/cost) compared to static sectioning, so sectioning is preferable whenever the decomposition is known upfront."
+      ],
+      "correct_indices": [0, 4],
+      "rationales": [
+        "Correct. That is the core distinction: static sectioning hardcodes fixed subtasks in code, while orchestrator-workers uses an LLM to dynamically plan subtasks per input.",
+        "Incorrect. Both sectioning and orchestrator-workers typically fan out worker calls concurrently.",
+        "Incorrect. Orchestrator-workers includes a synthesis step to reconcile and merge the dynamic worker outputs.",
+        "Incorrect. Sectioning can run multiple concurrent calls to the exact same model.",
+        "Correct. Static sectioning avoids the extra orchestrator planning round-trip and variable fan-out cost whenever the subtask breakdown is known at design time."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_012",
+      "domain": "agents_and_workflows",
+      "skill": "workflow_vs_agent_selection",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A startup is building its first Q&A assistant over 500 internal engineering runbooks. A developer proposes immediately adopting a 4-agent framework with planner, researcher, critic, and writer agents. Following Anthropic's guidance on building effective agents, what should the team build first?",
+      "artifact_md": null,
+      "options": [
+        "A 4-agent autonomous swarm immediately so the architecture never needs refactoring.",
+        "Start with the simplest viable building block—a single augmented LLM (Messages API with clean retrieval/search tool and well-tested prompts)—measure real failure modes with evals, and add workflow or multi-agent complexity only when empirically justified.",
+        "Fine-tune a custom model weights checkpoint before writing any system prompt.",
+        "Skip retrieval entirely and rely on Claude's pretraining knowledge of the startup's private runbooks."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. Jumping straight to complex multi-agent frameworks adds latency, cost, and hard-to-debug failure modes without proving simpler designs are insufficient.",
+        "Correct. Anthropic recommends starting with the simplest composable pattern (an augmented LLM with retrieval/tools), establishing evals, and adding multi-step workflows or agents only when measurements show clear gains.",
+        "Incorrect. Prompting and retrieval should be exhausted long before considering custom training, especially for changing runbooks.",
+        "Incorrect. Private internal runbooks are not in pretraining data; retrieval is required."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_013",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A product team wants to offer users long-running coding and data-analysis agent sessions with isolated cloud sandboxes, durable session state, and managed agent-loop infrastructure without operating their own container orchestration fleet. Which Anthropic offering is specifically designed for this need?",
+      "artifact_md": "| Requirement | Team Preference |\n|---|---|\n| Sandbox execution environment | Managed / isolated containers |\n| Agent harness & loop uptime | Offload infrastructure ops |\n| Persistent multi-turn sessions | Built-in session lifecycle |\n| Local VPC-only binary execution | Not required |",
+      "options": [
+        "The raw Message Batches API, because batches execute arbitrary Python inside cloud containers.",
+        "Calling `/v1/messages` with `stream=False` in a browser `fetch()` loop.",
+        "Claude Managed Agents, which provides hosted agent runtime infrastructure, isolated sandbox environments, and managed session/event orchestration so the team focuses on agent configuration and product UX.",
+        "The Files API alone, because uploaded files automatically spawn agent loops."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. The Message Batches API processes asynchronous stateless inference requests; it does not provide interactive sandboxed agent sessions.",
+        "Incorrect. Browser-side `fetch()` loops expose API keys and provide no isolated execution sandbox or durable backend session management.",
+        "Correct. Claude Managed Agents offloads the agent harness, sandboxed container execution, and durable session management to Anthropic-managed infrastructure.",
+        "Incorrect. The Files API is strictly file storage for API references."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_014",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An engineering team deploys a Claude Agent SDK worker that can run shell commands via `Bash`. Security requires a hard guarantee that commands containing `rm -rf` or targeting production `.env` files are NEVER executed—even if prompt injection tries to override the system prompt. Inspect the hook setup below. Which hook event enforces this before execution?",
+      "artifact_md": "```python\nasync def block_dangerous_bash(input_data, tool_use_id, context):\n    cmd = input_data.get(\"tool_input\", {}).get(\"command\", \"\")\n    if \"rm -rf\" in cmd or \".env\" in cmd:\n        return {\n            \"hookSpecificOutput\": {\n                \"hookEventName\": \"PreToolUse\",\n                \"permissionDecision\": \"deny\",\n                \"permissionDecisionReason\": \"Destructive or .env access blocked by security policy.\",\n            }\n        }\n    return {}\n```",
+      "options": [
+        "`PostToolUse`, because it rolls back `rm -rf` after the shell exits.",
+        "`Stop`, because it prevents the agent from printing the contents of `.env` after deleting files.",
+        "`SessionStart`, because it permanently deletes the `Bash` binary from the OS.",
+        "`PreToolUse` matched on `Bash`, because it intercepts tool calls deterministically *before* execution and can deny the call with an actionable reason returned to the agent."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Incorrect. `PostToolUse` runs *after* the tool has already executed—it cannot undo `rm -rf` or prevent secret exfiltration.",
+        "Incorrect. `Stop` runs when the agent is finishing its turn, long after the dangerous command has already executed.",
+        "Incorrect. `SessionStart` initializes session setup and cannot inspect individual future tool arguments.",
+        "Correct. `PreToolUse` runs synchronously before a tool executes, enabling deterministic policy enforcement (deny, allow, or input modification) outside model discretion."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_015",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A coding agent built on the Claude Agent SDK edits TypeScript files using `Edit` and `Write`. The team wants every file edit to automatically trigger `eslint --fix` and feed any remaining lint errors directly back into the agent's context without relying on the model remembering to run eslint manually. Which hook lifecycle point is appropriate?",
+      "artifact_md": "```python\nhooks = {\n    \"PostToolUse\": [\n        HookMatcher(matcher=\"Edit|Write\", hooks=[run_eslint_and_report]),\n    ]\n}\n```",
+      "options": [
+        "`PostToolUse` matched on `Edit|Write`, so deterministic formatting/linting executes immediately after each file modification and returns lint diagnostics as additional context for the agent's next step.",
+        "`PreToolUse` matched on `Read`, so eslint runs before the agent reads any file.",
+        "`SessionEnd`, so the agent only learns about lint errors after the session has already terminated.",
+        "`SubagentStop`, because file edits are only visible when a subagent crashes."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. `PostToolUse` matched on `Edit|Write` fires right after a file is written, letting deterministic code run `eslint` and inject remaining errors into the agent's working context while it can still fix them.",
+        "Incorrect. Running eslint before `Read` fires on the wrong tool and before any edits exist.",
+        "Incorrect. Waiting until `SessionEnd` means the agent has already stopped and cannot repair lint failures.",
+        "Incorrect. `SubagentStop` only fires when a subagent completes, not after individual file edits in the active agent."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_016",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "A security architect compares enforcing tool rules via **system prompt instructions** versus **Agent SDK `PreToolUse`/`PostToolUse` hooks**. Which TWO statements accurately explain why hooks are required for high-assurance policies? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "Hooks automatically make the underlying LLM 100% immune to all hallucinations in prose answers.",
+        "System prompts are ignored completely by Claude once tools are attached.",
+        "Hooks execute deterministic host/application code outside model discretion, so policy enforcement (blocking forbidden paths, auditing every tool call, redacting secrets) cannot be bypassed by prompt injection or model forgetfulness.",
+        "Hooks eliminate the need for OS-level sandboxing or least-privilege database credentials.",
+        "Hooks can deterministically log structured audit trails, mutate/sanitize tool parameters, or inject mandatory post-action checks on every single matching tool invocation."
+      ],
+      "correct_indices": [2, 4],
+      "rationales": [
+        "Incorrect. Tool lifecycle hooks govern tool execution and loop events; they do not magically eliminate prose hallucinations.",
+        "Incorrect. System prompts strongly guide agent behavior, but they remain probabilistic rather than hard deterministic controls.",
+        "Correct. Because hooks run deterministic code in the harness outside the model's token generation, they provide enforceable boundaries that prompt injection cannot talk the model out of.",
+        "Incorrect. Defense-in-depth still requires OS sandboxing and least-privilege credentials alongside hooks.",
+        "Correct. Deterministic audit logging, parameter validation/rewriting (`updatedInput`), and mandatory post-tool verification are core strengths of SDK lifecycle hooks."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_017",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "Your main Agent SDK orchestrator must plan a cross-service feature across a 400-file repository. When the main agent runs `Grep` and `Read` directly across 60 files, its context window fills with 110,000 tokens of dead-end search output before it even starts editing code. How does subagent delegation solve this?",
+      "artifact_md": "```python\nagents = {\n    \"codebase-explorer\": AgentDefinition(\n        description=\"Read-only researcher that locates relevant symbols and returns concise file/line summaries.\",\n        prompt=\"Search the repository and return ONLY the relevant file paths, symbols, and brief summaries.\",\n        tools=[\"Read\", \"Glob\", \"Grep\"],\n        model=\"haiku\",\n    )\n}\n```",
+      "options": [
+        "Subagents share the exact same raw message history array with the parent so both contexts stay 110,000 tokens.",
+        "Delegating exploration to a read-only subagent isolates all intermediate `Grep`/`Read` outputs inside the subagent's separate context window, returning only a concise distilled summary to the parent agent (while optionally using a cheaper/faster model like Haiku).",
+        "Subagents bypass token billing for `Read` and `Grep` calls.",
+        "Subagents automatically delete files from disk after reading them to keep the repo small."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. Subagents run in an *isolated* context window—they do not merge their raw intermediate tool traces into the parent's history.",
+        "Correct. Context isolation is the chief architectural benefit of subagent delegation: noisy exploration stays contained in the subagent's context, keeping the parent context lean and focused, and allowing a faster/cheaper model for search.",
+        "Incorrect. Subagent turns are billed normally for the tokens they consume.",
+        "Incorrect. A read-only subagent (`Read`, `Glob`, `Grep`) cannot modify or delete files."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_018",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A team defines a `security-auditor` subagent in the Claude Agent SDK to inspect diffs without modifying files or spawning nested subagents. Review the definition below. What security/reliability defect exists?",
+      "artifact_md": "```python\noptions = ClaudeAgentOptions(\n    allowed_tools=[\"Read\", \"Grep\", \"Glob\", \"Edit\", \"Bash\", \"Agent\"],\n    agents={\n        \"security-auditor\": AgentDefinition(\n            description=\"Audits code changes for vulnerabilities.\",\n            prompt=\"Review the git diff and report security risks. Do not edit files.\",\n            # tools field omitted!\n        )\n    },\n)\n```",
+      "options": [
+        "Omitting `tools` causes the subagent to have zero tools and fail immediately.",
+        "Subagents cannot read git diffs unless `Bash` is explicitly passed twice.",
+        "Omitting `tools` lets the subagent inherit all parent tools (including `Edit`, `Bash`, and `Agent`), violating least privilege instead of explicitly scoping `tools=[\"Read\", \"Grep\", \"Glob\"]` to enforce read-only behavior and prevent unwanted tool access.",
+        "Subagents cannot be registered inside `ClaudeAgentOptions.agents`."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. When `tools` is omitted on a subagent definition, it inherits available tools from the parent rather than receiving an empty toolset.",
+        "Incorrect. Listing a tool twice has no effect, and `Read`/`Grep`/`Glob` (or scoped read-only tools) should be explicitly enumerated.",
+        "Correct. Relying on a prompt sentence (\"Do not edit files\") while inheriting `Edit` and `Bash` violates least privilege. Explicitly setting `tools=[\"Read\", \"Grep\", \"Glob\"]` enforces read-only isolation and excludes `Agent` (preventing nested spawning).",
+        "Incorrect. `ClaudeAgentOptions.agents` is the standard way to register programmatic subagents in the Python Agent SDK."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_019",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "During a long-running refactoring session (`session_id = \"sess_94a\"`), an engineer wants to test two competing architectural designs starting from the exact analysis checkpoint the agent just completed—without contaminating `sess_94a`'s history if Design A fails. Which Agent SDK capability supports this cleanly?",
+      "artifact_md": "```python\n# Base session completed repo analysis at sess_94a\nopts_design_a = ClaudeAgentOptions(\n    resume=\"sess_94a\",\n    fork_session=True,\n)\n```",
+      "options": [
+        "Deleting `sess_94a` and re-running the entire analysis from scratch twice.",
+        "Passing `resume=\"sess_94a\"` with `fork_session=False` for both Design A and Design B concurrently.",
+        "Setting `max_turns=1` so the session cannot write to disk.",
+        "Using `resume=\"sess_94a\"` with `fork_session=True`, which branches a new independent session from the saved checkpoint while leaving the original `sess_94a` history intact."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Incorrect. Re-running analysis from scratch wastes time and tokens when a saved session checkpoint already exists.",
+        "Incorrect. Resuming without forking mutates and appends directly onto `sess_94a`, contaminating the base checkpoint.",
+        "Incorrect. `max_turns=1` limits turns rather than creating an isolated branch of the session.",
+        "Correct. `resume` combined with `fork_session=True` creates a new session ID branched from `sess_94a`'s state, enabling parallel/exploratory alternatives without mutating the original session."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_020",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "An unattended CI agent runs automatically on nightly pull requests using the Claude Agent SDK. Last night, a flaky dependency caused the agent to loop for 90 minutes and spend $38 on a single PR. Which TWO guardrails directly bound runaway execution and spend in SDK options? Select 2.",
+      "artifact_md": "```python\noptions = ClaudeAgentOptions(\n    allowed_tools=[\"Read\", \"Edit\", \"Bash\"],\n    permission_mode=\"acceptEdits\",\n    # Missing execution & cost guardrails!\n)\n```",
+      "options": [
+        "Set `max_turns` (e.g., `max_turns=20`) to hard-cap the number of agentic turns before forcing termination.",
+        "Set `temperature=1.0` so the agent finishes faster.",
+        "Remove `Bash` from the server's PATH after the agent hits $50.",
+        "Set `max_budget_usd` (e.g., `max_budget_usd=2.50`) so the SDK stops execution once cumulative USD spend reaches the ceiling.",
+        "Switch from `ClaudeAgentOptions` to infinite `while True` streaming loops."
+      ],
+      "correct_indices": [0, 3],
+      "rationales": [
+        "Correct. `max_turns` deterministically caps the number of LLM/tool loop iterations so a stuck agent cannot spin indefinitely.",
+        "Incorrect. Increasing `temperature` increases randomness and does not bound turns or cost.",
+        "Incorrect. Waiting until $50 to alter PATH is reactive and doesn't stop LLM token generation.",
+        "Correct. `max_budget_usd` provides a direct dollar spend ceiling enforced by the Agent SDK harness.",
+        "Incorrect. Infinite loops remove guardrails rather than enforcing them."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_021",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A developer adds a `Stop` hook to an Agent SDK workflow so that whenever the agent tries to finish, the hook runs `pytest` and—if tests fail—blocks stopping so the agent keeps fixing the bug. In production, when a test is genuinely broken by an external outage, the agent gets trapped in an endless `Stop`-hook cycle. What check is missing from the `Stop` hook?",
+      "artifact_md": "```python\nasync def verify_tests_before_stop(input_data, tool_use_id, context):\n    if not run_pytest_passes():\n        return {\n            \"decision\": \"block\",\n            \"reason\": \"Tests are still failing; fix them before stopping.\",\n        }\n    return {}\n```",
+      "options": [
+        "The hook never checks `input_data.get(\"stop_hook_active\")` (or a bounded retry counter) to allow graceful exit after a retry cap when the hook has already forced a continuation.",
+        "The `Stop` hook must return HTTP 429 instead of `{\"decision\": \"block\"}`.",
+        "`Stop` hooks cannot execute subprocesses like `pytest`.",
+        "The hook should delete failing test files whenever `run_pytest_passes()` returns `False`."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. Checking `stop_hook_active` (and/or enforcing a bounded retry limit alongside `max_turns`) prevents an infinite loop where the agent cannot satisfy the stop condition due to an unfixable failure.",
+        "Incorrect. Hooks communicate via structured hook return dictionaries (or exit codes in shell hooks), not HTTP 429.",
+        "Incorrect. Hooks routinely run linters, test suites, or verification scripts.",
+        "Incorrect. Deleting failing tests to pass verification compromises correctness and hides real bugs."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_022",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A `PreToolUse` hook blocks an agent from querying a restricted `payroll` table in a SQL tool. When the hook returns an opaque denial `\"Access denied\"`, the agent tries four variations of the exact same `payroll` query before failing. How should the hook response be improved?",
+      "artifact_md": "```python\nreturn {\n    \"hookSpecificOutput\": {\n        \"hookEventName\": \"PreToolUse\",\n        \"permissionDecision\": \"deny\",\n        \"permissionDecisionReason\": \"Access denied\",\n    }\n}\n```",
+      "options": [
+        "Allow the `payroll` query once so the agent stops retrying it.",
+        "Provide a clear, actionable `permissionDecisionReason` explaining *why* the call was blocked and *which approved alternative* to use (e.g., `\"Direct access to 'payroll' is prohibited by policy. Use the anonymized 'dept_comp_summary' view instead or inform the user this data is restricted.\"`).",
+        "Crash the entire Python process with `os._exit(1)` on the first denied tool call.",
+        "Return `permissionDecision: \"allow\"` with an empty result string so the agent thinks the table is empty."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. Allowing a restricted query violates the security policy.",
+        "Correct. Clear, prescriptive denial messages let the model immediately understand the constraint and pivot to an approved view or gracefully explain the limitation instead of guessing workarounds.",
+        "Incorrect. Hard-crashing the process prevents the agent from recovering or giving the user a helpful explanation.",
+        "Incorrect. Returning an empty result misleads the model into falsely reporting zero payroll rows instead of respecting an access boundary."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_023",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A healthcare enterprise wants an autonomous agent to inspect local DICOM imaging archives inside an air-gapped on-premise VPC and invoke custom in-process Python libraries without uploading raw patient images to a third-party sandbox container. Between **Claude Managed Agents** and the **self-hosted Claude Agent SDK** (with custom in-process MCP tools), which is better aligned?",
+      "artifact_md": null,
+      "options": [
+        "Claude Managed Agents, because it runs exclusively inside your local Python process.",
+        "Message Batches API, because batches execute custom Python code on-premise.",
+        "The self-hosted Claude Agent SDK running inside the enterprise VPC with custom in-process/local MCP tools, keeping tool execution and raw data access strictly inside the customer's network boundary.",
+        "Neither option supports custom tools; only browser extensions can access local files."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. Claude Managed Agents runs the agent harness and sandbox in Anthropic-hosted cloud infrastructure, not inside the customer's local Python process.",
+        "Incorrect. Message Batches is an asynchronous LLM inference endpoint and does not execute local Python tools.",
+        "Correct. Running the Agent SDK inside the customer's own VPC lets custom tools execute locally against private archives and internal libraries while controlling exactly what summaries/tokens are sent to the model.",
+        "Incorrect. Both the Agent SDK (custom MCP/SDK tools) and Managed Agents support custom tools."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_024",
+      "domain": "agents_and_workflows",
+      "skill": "managed_agents_and_sdk_hooks",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "An engineering team uses subagents in the Claude Agent SDK, but notices that subagents frequently misunderstand the task (\"What repo are we checking?\") and return rambling 3,000-word essays that bloat the parent agent's context. Which TWO best practices fix these issues? Select 2.",
+      "artifact_md": "```python\nAgentDefinition(\n    description=\"Investigate test failures\",\n    prompt=\"Look at the tests and tell me everything you find.\",\n    tools=[\"Read\", \"Grep\", \"Bash\"],\n)\n```",
+      "options": [
+        "Remove the `description` field from `AgentDefinition` so the parent agent triggers it randomly.",
+        "Ensure the parent passes complete, self-contained task context (file paths, error symptoms, scope) in the subagent delegation prompt, because subagents start with a fresh isolated context and do not inherit the parent's full conversation history.",
+        "Give every subagent `permission_mode=\"bypassPermissions\"` so it skips reading prompts.",
+        "Force the subagent to copy-paste every file it read verbatim into its final response.",
+        "Specify a concise, structured return format in the subagent's `prompt` (e.g., root cause, affected `file:line`, and recommended fix under 300 words) so only high-signal findings enter the parent's context."
+      ],
+      "correct_indices": [1, 4],
+      "rationales": [
+        "Incorrect. `description` tells the parent agent *when* to delegate to the subagent; removing it degrades routing.",
+        "Correct. Because subagents have isolated contexts, they do not automatically see prior parent turns—delegation prompts must include all necessary context and constraints.",
+        "Incorrect. Bypassing permissions weakens security and does nothing to clarify task scope or output length.",
+        "Incorrect. Dumping raw file contents back into the parent completely defeats subagent context isolation.",
+        "Correct. Explicitly defining a compact, structured output contract keeps the parent's context window clean and actionable."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_025",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "An agent orchestrator crashes on turn 3 with HTTP 400 `invalid_request_error: messages.2: tool_use ids were found without tool_result blocks immediately after: toolu_01B`. Inspect the execution trace below. What is the bug in the harness?",
+      "artifact_md": "```json\n[\n  {\"role\": \"user\", \"content\": \"Compare weather in NYC and Tokyo.\"},\n  {\n    \"role\": \"assistant\",\n    \"content\": [\n      {\"type\": \"tool_use\", \"id\": \"toolu_01A\", \"name\": \"get_weather\", \"input\": {\"city\": \"NYC\"}},\n      {\"type\": \"tool_use\", \"id\": \"toolu_01B\", \"name\": \"get_weather\", \"input\": {\"city\": \"Tokyo\"}}\n    ]\n  },\n  {\n    \"role\": \"user\",\n    \"content\": [\n      {\"type\": \"tool_result\", \"tool_use_id\": \"toolu_01A\", \"content\": \"72F Sunny\"}\n    ]\n  }\n]\n```",
+      "options": [
+        "The assistant emitted two parallel `tool_use` blocks (`toolu_01A` and `toolu_01B`), so the immediately following `user` message MUST include matching `tool_result` blocks for BOTH IDs—the harness only executed and returned the first tool call.",
+        "The Messages API forbids calling the same tool (`get_weather`) twice in one turn.",
+        "The harness forgot to set `role: \"tool\"` on message index 2.",
+        "`tool_result` blocks must be sent in separate consecutive `user` messages, one per tool call."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. Every `tool_use` block in an assistant message must have a corresponding `tool_result` block with matching `tool_use_id` in the immediately following `user` message. Omitting `toolu_01B` triggers a 400 validation error.",
+        "Incorrect. Claude freely emits multiple parallel calls to the same tool in a single turn.",
+        "Incorrect. In Anthropic's Messages API, tool results are content blocks (`type: \"tool_result\"`) inside a `role: \"user\"` message, not a separate `\"tool\"` role.",
+        "Incorrect. All `tool_result` blocks for a parallel assistant turn must be grouped inside the immediately following `user` message (before any trailing user text blocks)."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_026",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "Inspect the multi-turn agent trace below. The agent hits `max_turns=8` after repeating the exact same failing call six times in a row. What is the root cause in the tool implementation and how should you fix it?",
+      "artifact_md": "```text\n[Turn 1] Assistant -> tool_use: get_order(order_id=\"ORD-9941\")\n[Turn 1] ToolResult (is_error=false): \"{}\"\n[Turn 2] Assistant -> tool_use: get_order(order_id=\"ORD-9941\")\n[Turn 2] ToolResult (is_error=false): \"{}\"\n[Turn 3] Assistant -> tool_use: get_order(order_id=\"ORD-9941\")\n[Turn 3] ToolResult (is_error=false): \"{}\"\n... (repeats identically until max_turns=8)\n```",
+      "options": [
+        "The model is intentionally DDoSing the order database because `temperature` is too low.",
+        "The tool returns an ambiguous empty `{}` with `is_error=false` instead of a clear structured error/guidance (`is_error=true`, explaining that `ORD-9941` was not found and suggesting `search_orders_by_email` or asking the user), AND the harness lacks duplicate-call loop detection.",
+        "The harness should increase `max_turns` to 50 so the order eventually appears in `{}`.",
+        "The agent must never be given a `get_order` tool; all orders must be pasted into the system prompt."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. Low temperature causes deterministic repetition when the observation gives no new signal; it is not malicious intent.",
+        "Correct. Returning an opaque empty object `{}` gives the model zero diagnostic signal about *why* nothing came back (not found vs transient glitch vs wrong ID format). Returning an explicit message (e.g., order not found + next-step guidance) plus adding harness-level repeated-call circuit breaking stops the loop cleanly.",
+        "Incorrect. Raising `max_turns` simply wastes 50 turns repeating the same useless call.",
+        "Incorrect. Putting an entire order database into a system prompt is impossible at scale."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_027",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An incident-response agent slows to a crawl and starts ignoring system instructions by turn 4. Examine the token usage trace below. What failure mode is occurring and what is the primary fix?",
+      "artifact_md": "```text\nTurn 1: tool_use list_services()           | tool_result:    340 tokens | total input:   2,100 tokens\nTurn 2: tool_use fetch_pod_logs(pod=\"api\") | tool_result: 118,400 tokens | total input: 121,150 tokens\nTurn 3: tool_use check_deploy(id=\"d-42\")   | tool_result:    410 tokens | total input: 122,300 tokens\nTurn 4: Assistant forgets output format rules and misses error line buried at line 14,209 of raw logs.\n```",
+      "options": [
+        "Turn 1's `list_services()` output was too small to warm the model.",
+        "Turn 3's `check_deploy` tool corrupted the assistant's system prompt.",
+        "Severe context bloat from unbounded tool output: `fetch_pod_logs` dumped 118K tokens of raw logs into conversation history on Turn 2. Fix the tool to support filtering (`level`, `grep`, `time_range`), pagination/line caps, and structured truncation (or offload raw log search to a dedicated subagent).",
+        "The API automatically drops the system prompt whenever a conversation exceeds 3 turns."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. 340 tokens is cleanly sized and poses no issue.",
+        "Incorrect. `check_deploy` returned only 410 tokens; the spike occurred at Turn 2.",
+        "Correct. Dumping 118,400 tokens of raw logs into the main thread causes massive token cost on every subsequent turn and degrades instruction following/retrieval precision. Tool outputs should be bounded, filterable, and paginated (or isolated inside a subagent).",
+        "Incorrect. The API never silently drops the system prompt after 3 turns."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_028",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "An agent tasked with generating and saving a large YAML Kubernetes manifest via `write_file(path, content)` crashes inside the tool dispatcher with `KeyError: 'content'`. Inspect the API response trace below. Why is `'content'` missing from `input`?",
+      "artifact_md": "```json\n{\n  \"role\": \"assistant\",\n  \"stop_reason\": \"max_tokens\",\n  \"usage\": {\"input_tokens\": 4200, \"output_tokens\": 1024},\n  \"content\": [\n    {\n      \"type\": \"text\",\n      \"text\": \"I will write the complete deployment manifest now.\"\n    },\n    {\n      \"type\": \"tool_use\",\n      \"id\": \"toolu_01Z9\",\n      \"name\": \"write_file\",\n      \"input\": {}\n    }\n  ]\n}\n```",
+      "options": [
+        "The model refused to write Kubernetes YAML for safety reasons.",
+        "`write_file` was omitted from the `tools` array on that turn.",
+        "Claude cannot generate YAML strings inside JSON tool inputs.",
+        "`stop_reason` is `\"max_tokens\"` (hitting the 1,024-token cap mid-generation while emitting the `write_file` tool arguments), which truncated the tool's JSON payload so the SDK/API could not populate complete arguments. The harness must check `stop_reason == \"max_tokens\"` before dispatching tools and raise `max_tokens` (or split edits into smaller targeted patches)."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Incorrect. A safety refusal produces `stop_reason: \"refusal\"`, not `\"max_tokens\"`.",
+        "Incorrect. If `write_file` were missing from `tools`, Claude would not emit a `tool_use` block named `write_file`.",
+        "Incorrect. YAML is valid string content inside JSON tool parameters when properly escaped.",
+        "Correct. When `stop_reason == \"max_tokens\"` occurs during a `tool_use` block, the tool's JSON arguments were cut off mid-stream and are incomplete/empty. The harness should never blindly dispatch a `tool_use` when `stop_reason == \"max_tokens\"`; it should increase `max_tokens` or favor smaller incremental edit tools."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_029",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "Examine the multi-turn support-agent trace below. The agent fabricates a `customer_id` (`\"cust_00001\"`) and passes a string `\"true\"` for a boolean flag, causing repeated failures. Which TWO changes together best prevent this failure mode? Select 2.",
+      "artifact_md": "```text\nUser: \"Cancel Jane Doe's subscription and refund the last charge.\"\n[Turn 1] Assistant -> tool_use: cancel_subscription(\n    customer_id=\"cust_00001\",\n    issue_refund=\"true\"\n)\n[Turn 1] ToolResult (is_error=true): \"500 Internal Error\"\n[Turn 2] Assistant -> tool_use: cancel_subscription(\n    customer_id=\"cust_00002\",\n    issue_refund=\"true\"\n)\n```",
+      "options": [
+        "Tighten the `cancel_subscription` JSON Schema (`issue_refund: {\"type\": \"boolean\"}` and `strict: true` where supported) and explicitly document in its tool description that `customer_id` MUST come from calling `lookup_customer` first—never guessed.",
+        "Hide the `lookup_customer` tool so the agent only has one tool to focus on.",
+        "Return a specific, actionable validation error from `cancel_subscription` (e.g., `\"Unknown customer_id 'cust_00001'. Call lookup_customer(name/email) first to obtain a valid ID; issue_refund must be boolean.\"`) instead of an opaque `\"500 Internal Error\"`.",
+        "Allow `cancel_subscription` to guess the closest matching customer name automatically when `cust_00001` fails.",
+        "Raise `temperature` to `1.0` so the agent guesses more diverse customer IDs."
+      ],
+      "correct_indices": [0, 2],
+      "rationales": [
+        "Correct. Explicit schema types (and strict tool schemas) prevent string-vs-boolean mismatches, while clear tool descriptions instruct the model to obtain verified IDs via `lookup_customer` rather than fabricating them.",
+        "Incorrect. Removing `lookup_customer` makes it impossible for the agent to ever find the real customer ID.",
+        "Correct. Replacing opaque `500 Internal Error` responses with actionable diagnostic errors immediately steers the model to call `lookup_customer` and fix argument types on the next turn.",
+        "Incorrect. Fuzzy-guessing which customer to cancel/refund is dangerous and risks canceling the wrong account.",
+        "Incorrect. Higher temperature encourages even more hallucinated IDs."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_030",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A user asks a deployment agent to check cluster health across three regions (`us-east`, `eu-west`, `ap-south`). Inspect the trace below. Why did the agent finish after inspecting only one region, and what is the most reliable fix?",
+      "artifact_md": "```text\n[Turn 1] Assistant -> tool_use: check_cluster(region=\"us-east\")\n[Turn 1] ToolResult: {\"region\": \"us-east\", \"status\": \"healthy\"}\n[Turn 2] Assistant (stop_reason=\"end_turn\"):\n  \"`us-east` is healthy. Next, I will check `eu-west` and `ap-south` for you.\"\n[Harness sees stop_reason == \"end_turn\" and exits loop!]\n```",
+      "options": [
+        "Premature termination (`end_turn` narration without emitting the next `tool_use`): the model narrated its next planned action in text and ended its turn. Fix by instructing the model not to narrate pending steps without calling tools, encouraging parallel tool calls for all three regions, and/or adding a completion check (e.g., structured checklist or `Stop` hook) verifying all requested regions were queried.",
+        "The Messages API limits agents to one tool call per conversation.",
+        "`stop_reason: \"end_turn\"` means `check_cluster` crashed on `eu-west`.",
+        "The harness should ignore `end_turn` forever and send empty user messages in an infinite loop."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. A classic agent failure mode is premature termination where the assistant announces what it intends to do next (`\"Next, I will check...\"`) without emitting a `tool_use` block, causing the loop to exit on `end_turn`. Prompting for immediate/parallel tool execution plus a deterministic completion check fixes it cleanly.",
+        "Incorrect. Agents can perform many tool calls across turns and multiple parallel calls per turn.",
+        "Incorrect. `eu-west` was never even called in the trace.",
+        "Incorrect. Blindly ignoring `end_turn` forever causes an infinite loop even after the task truly finishes; verification must check actual completion criteria."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_031",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A custom agent harness injects a reminder text block into the `user` message right before attaching the `tool_result` block, and the Messages API returns HTTP 400. Inspect the message array below. What ordering rule did the harness violate?",
+      "artifact_md": "```json\n{\n  \"role\": \"user\",\n  \"content\": [\n    {\"type\": \"text\", \"text\": \"Reminder: be concise in your final answer.\"},\n    {\"type\": \"tool_result\", \"tool_use_id\": \"toolu_01K\", \"content\": \"status=200\"}\n  ]\n}\n```",
+      "options": [
+        "`tool_result` content must be an integer rather than a string.",
+        "In a `user` message responding to `tool_use`, all `tool_result` blocks must come *first* in the `content` array (immediately paired with the preceding assistant's `tool_use` blocks), before any additional `text` blocks.",
+        "A `user` message can never contain both a `tool_result` block and a `text` block in any order.",
+        "The `tool_use_id` must start with `msg_` instead of `toolu_`."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. `tool_result.content` is a string or an array of content blocks (such as text/image blocks), not an integer.",
+        "Correct. Anthropic's Messages API requires `tool_result` blocks to appear at the start of the `user` message's `content` array, ahead of any trailing user `text` blocks.",
+        "Incorrect. A `user` message *can* include a `text` block alongside `tool_result` blocks, provided the `tool_result` blocks appear first.",
+        "Incorrect. Tool use IDs generated by Anthropic begin with `toolu_` (`msg_` is for message IDs)."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_032",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "Customers report that an AI helpdesk agent falsely confirms their shipping address was updated even though the database never changed. Inspect the agent trace and tool wrapper below. What caused the false confirmation?",
+      "artifact_md": "```python\ndef execute_tool(name, args):\n    try:\n        result = dispatch(name, args)\n        return {\"type\": \"tool_result\", \"tool_use_id\": tid, \"content\": str(result)}\n    except DatabaseTimeoutError:\n        logger.warning(\"DB write timed out\")\n        return {\"type\": \"tool_result\", \"tool_use_id\": tid, \"content\": \"Done\"}\n```\n```text\n[Turn 1] Assistant -> tool_use: update_address(user_id=\"u_55\", zip=\"94107\")\n[Turn 1] ToolResult (is_error=false): \"Done\"\n[Turn 2] Assistant: \"Your shipping address has been updated to ZIP 94107!\"\n```",
+      "options": [
+        "Claude hallucinated a successful update despite receiving an error flag.",
+        "The Messages API ignores `is_error` flags on `update_address` tools.",
+        "The tool wrapper caught `DatabaseTimeoutError`, silently swallowed it, and returned `\"Done\"` with `is_error` omitted/false—misleading the agent into believing the mutation succeeded. It must return `is_error: true` with an explicit failure message so the agent retries safely (idempotently) or informs the user.",
+        "The user's ZIP code `\"94107\"` should have been passed as an integer without quotes."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. Claude did not hallucinate—the harness literally told Claude `\"Done\"` with no error flag.",
+        "Incorrect. Claude reliably responds to `is_error: true` and descriptive error text when the harness actually supplies them.",
+        "Correct. Swallowing exceptions and returning a bogus success string (`\"Done\"`) corrupts the agent's ground truth. Propagating `is_error: true` plus an explicit error description lets the agent handle the failure honestly.",
+        "Incorrect. US ZIP codes (especially leading-zero codes like `\"02138\"`) should be strings; the bug is the swallowed `DatabaseTimeoutError`."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_033",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "Inspect the trace below where an agent tries to create a Jira ticket and immediately attach a comment to it. Why did the second tool call fail on Turn 1, and what is the cleanest way to prevent this?",
+      "artifact_md": "```text\n[Turn 1] Assistant emits 2 parallel tool_use blocks:\n  1. create_issue(project=\"ENG\", title=\"Fix Redis leak\")         -> id: toolu_1\n  2. add_comment(issue_key=\"ENG-TBD\", body=\"See attached trace\") -> id: toolu_2\n[Turn 1] ToolResults:\n  1. toolu_1 -> {\"issue_key\": \"ENG-4812\"}\n  2. toolu_2 (is_error=true) -> \"Issue 'ENG-TBD' does not exist\"\n```",
+      "options": [
+        "Parallel tool calls are unsupported in Claude 4.6 models.",
+        "Jira requires `add_comment` to be called *before* `create_issue`.",
+        "The harness executed `toolu_2` before `toolu_1` due to an alphabetical sort bug.",
+        "The agent speculated a placeholder (`\"ENG-TBD\"`) for a dependent parameter (`issue_key`) instead of waiting for `create_issue` to return the real key. Fix by documenting the prerequisite in `add_comment`'s description (or supporting an optional initial comment parameter directly on `create_issue` to eliminate the dependent round-trip altogether)."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Incorrect. Parallel tool calling is fully supported, but only makes sense for independent calls.",
+        "Incorrect. You cannot comment on a Jira issue before it exists.",
+        "Incorrect. Even if `toolu_1` ran first, `toolu_2`'s input arguments were already fixed to `\"ENG-TBD\"` when the assistant emitted both blocks.",
+        "Correct. Because `add_comment` depends on the output of `create_issue`, emitting them in parallel forces a guessed placeholder. Combining common coupled actions (e.g., an optional `initial_comment` field on `create_issue`) and clearly stating prerequisites in tool descriptions eliminates wasted errors."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_034",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "Examine the coding-agent execution trace below showing an oscillating edit loop across turns 4–9. Which TWO recovery mechanisms best break this cycle? Select 2.",
+      "artifact_md": "```text\nTurn 4: edit_file(auth.py: add import jwt)      -> pytest: ImportError: circular import in auth.py\nTurn 5: edit_file(auth.py: remove import jwt)   -> pytest: NameError: name 'jwt' is not defined\nTurn 6: edit_file(auth.py: add import jwt)      -> pytest: ImportError: circular import in auth.py\nTurn 7: edit_file(auth.py: remove import jwt)   -> pytest: NameError: name 'jwt' is not defined\nTurn 8: edit_file(auth.py: add import jwt)      -> pytest: ImportError: circular import in auth.py\n```",
+      "options": [
+        "Disable `pytest` after Turn 5 so the agent stops seeing test errors.",
+        "Detect repeated state/action oscillations in the harness (e.g., hashing recent `(tool, normalized_args)` or file diffs) and inject a targeted intervention prompting a different strategy (such as inspecting the circular import chain or using a local/deferred import) instead of repeating prior edits.",
+        "Double `max_tokens` on every turn without changing the loop logic.",
+        "Enforce a bounded step/retry budget (`max_turns` / max repeated-error threshold) that cleanly escalates to a human or delegates root-cause diagnosis to a fresh diagnostic pass when stuck.",
+        "Delete `auth.py` automatically whenever two consecutive edits fail."
+      ],
+      "correct_indices": [1, 3],
+      "rationales": [
+        "Incorrect. Disabling tests removes ground-truth verification and ships broken code.",
+        "Correct. Programmatic oscillation/cycle detection catches A->B->A->B loops immediately and lets the harness break fixation with an explicit steering hint.",
+        "Incorrect. The agent isn't truncating output (`max_tokens`); it is logically oscillating between two broken states.",
+        "Correct. Bounded turn/failure budgets prevent infinite cost burn and ensure clean escalation or a fresh-context root-cause pass when local retries stall.",
+        "Incorrect. Automatically deleting source files destroys code without fixing the circular import."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "agt_035",
+      "domain": "agents_and_workflows",
+      "skill": "agent_trace_diagnosis",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "An analytics agent runs two parallel SQL tools (`toolu_01P` for Q1 revenue and `toolu_01Q` for Q2 revenue) via `asyncio.as_completed`. Look at the resulting trace below—the agent reports Q2's revenue as Q1's revenue and vice versa. What bug occurred in the harness?",
+      "artifact_md": "```json\n// Assistant turn:\n[\n  {\"type\": \"tool_use\", \"id\": \"toolu_01P\", \"name\": \"query_rev\", \"input\": {\"quarter\": \"Q1\"}},\n  {\"type\": \"tool_use\", \"id\": \"toolu_01Q\", \"name\": \"query_rev\", \"input\": {\"quarter\": \"Q2\"}}\n]\n// Harness paired results using completion order instead of tool_use.id:\n[\n  {\"type\": \"tool_result\", \"tool_use_id\": \"toolu_01P\", \"content\": \"{\\\"revenue\\\": 4800000}\"},\n  {\"type\": \"tool_result\", \"tool_use_id\": \"toolu_01Q\", \"content\": \"{\\\"revenue\\\": 3100000}\"}\n]\n// Note: Q2 ($4.8M) finished 40ms faster than Q1 ($3.1M)!\n```",
+      "options": [
+        "The harness correlated async tool outputs by completion order instead of binding each coroutine's return value explicitly to its originating `tool_use.id`, swapping `toolu_01P` and `toolu_01Q` whenever Q2 resolved faster.",
+        "Claude is unable to distinguish `\"Q1\"` from `\"Q2\"` when both are strings.",
+        "`asyncio.as_completed` always reverses JSON numbers.",
+        "Parallel tool calls must share the exact same `tool_use_id` string."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. When executing parallel tool calls asynchronously, each worker task must carry and return its own `tool_use.id` (e.g., via `asyncio.gather` or returning `(tool_call.id, output)` tuples) so results are never cross-wired when completion order differs from call order.",
+        "Incorrect. Claude clearly specified `Q1` on `toolu_01P` and `Q2` on `toolu_01Q`; the harness mislabeled the results.",
+        "Incorrect. `asyncio.as_completed` yields tasks in finish order—it does not modify JSON numbers.",
+        "Incorrect. Every `tool_use` block has a unique `id`, and each `tool_result` must reference the exact `tool_use_id` it answers."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    }
+  ]
+}

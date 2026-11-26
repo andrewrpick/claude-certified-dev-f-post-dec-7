@@ -1,0 +1,519 @@
+{
+  "name": "CCDV-F Seed Bank v1 — Domain 6: Tools and MCP",
+  "version": "1.1",
+  "description": "21 post-December 7, 2026 CCDV-F practice questions covering tool design and error recovery, client- vs server-executed tools, and Model Context Protocol (MCP) transports and authentication.",
+  "questions": [
+    {
+      "id": "mcp_001",
+      "domain": "tools_and_mcp",
+      "skill": "tool_design_and_error_recovery",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "An enterprise assistant frequently invokes `search_docs` when users ask about open customer support tickets, and invokes `query_kb` when users ask about API documentation. Inspect the tool definitions below. What is the most effective fix?",
+      "artifact_md": "```json\n[\n  {\n    \"name\": \"search_docs\",\n    \"description\": \"Searches company information and records.\",\n    \"input_schema\": { \"type\": \"object\", \"properties\": { \"q\": { \"type\": \"string\" } }, \"required\": [\"q\"] }\n  },\n  {\n    \"name\": \"query_kb\",\n    \"description\": \"Finds relevant company articles and info.\",\n    \"input_schema\": { \"type\": \"object\", \"properties\": { \"query\": { \"type\": \"string\" } }, \"required\": [\"query\"] }\n  }\n]\n```",
+      "options": [
+        "Set `tool_choice: {\"type\": \"any\"}` so Claude always calls both tools in parallel on every message.",
+        "Shorten both descriptions to 3 words so they consume fewer system tokens.",
+        "Rewrite both tool descriptions with distinct scope, explicit 'when to use / when NOT to use' boundaries, concrete parameter examples, and descriptive names (e.g., `search_api_docs` vs `search_support_tickets`).",
+        "Increase `max_tokens` on the Messages API request so Claude has more room to pick the right tool."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Forcing parallel calls to overlapping tools wastes latency and pollutes context with irrelevant results instead of fixing routing ambiguity.",
+        "Even shorter, vaguer descriptions worsen tool-selection confusion because Claude relies heavily on descriptions to distinguish tools.",
+        "Correct. Clear, distinct tool names and thorough descriptions specifying data source, intended use cases, explicit exclusions ('Do NOT use for...'), and input expectations directly drive accurate tool selection.",
+        "`max_tokens` limits response length and does not clarify ambiguous tool semantics."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_002",
+      "domain": "tools_and_mcp",
+      "skill": "tool_design_and_error_recovery",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A fulfillment backend rejects 22% of tool calls from the tool schema below because Claude passes values like `status: \"shipped_ok\"`, `limit: \"ten\"`, or extra undocumented keys like `include_deleted: true`. How should the JSON Schema be improved?",
+      "artifact_md": "```json\n{\n  \"name\": \"list_orders\",\n  \"description\": \"Lists customer orders.\",\n  \"input_schema\": {\n    \"type\": \"object\",\n    \"properties\": {\n      \"status\": { \"type\": \"string\" },\n      \"limit\": { \"type\": \"string\" }\n    }\n  }\n}\n```",
+      "options": [
+        "Constrain `status` with an explicit `enum` of valid statuses, type `limit` as `integer` with `minimum`/`maximum` bounds, mark mandatory fields in `required`, set `additionalProperties: false`, and enable strict schema validation.",
+        "Keep all fields as `type: \"string\"` and instruct Claude in a long paragraph at the bottom of the user prompt to format them correctly.",
+        "Remove `input_schema` entirely so Claude can pass free-form JSON that the backend parses heuristically.",
+        "Replace JSON Schema with XML tags inside the `description` field."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. Tight JSON Schema definitions (`enum`, proper primitive types like `integer`, bounds, `required`, `additionalProperties: false`, and strict tool-use enforcement) eliminate whole classes of invalid parameter values at generation time.",
+        "Relying solely on prose while leaving loose string types allows type drift and invented enum values.",
+        "The Messages API requires a valid `input_schema` object for custom tools, and removing constraints makes backend rejections worse.",
+        "Tool parameter validation uses JSON Schema in `input_schema`, not XML inside `description`."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_003",
+      "domain": "tools_and_mcp",
+      "skill": "tool_design_and_error_recovery",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "When Claude invokes `get_account` with `account_id: \"12345\"`, the backend raises a `ValueError` because IDs must use the prefix `acct_` (or be resolved first via `lookup_account_by_email`). Currently the client catches the exception and returns the raw 60-line Python traceback in a normal `tool_result` without `is_error`. Which `tool_result` payload best enables self-recovery?",
+      "artifact_md": "```json\n// Current response sent back to Claude\n{\n  \"type\": \"tool_result\",\n  \"tool_use_id\": \"toolu_01ABC\",\n  \"content\": \"Traceback (most recent call last):\\n  File \\\"/srv/app/billing.py\\\", line 214... ValueError: bad id\"\n}\n```",
+      "options": [
+        "Return `\"content\": \"Error\"` with `\"is_error\": false` so Claude guesses a different ID format.",
+        "Abort the entire Messages API conversation and throw a 500 error to the end user immediately.",
+        "Return the raw stack trace with `\"is_error\": true` and add all environment variables for debugging.",
+        "Set `\"is_error\": true` and return a concise, actionable error message stating the expected format (`acct_<digits>`) and suggesting `lookup_account_by_email` if the prefixed ID is unknown, without exposing internal file paths or stack traces."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "A vague `'Error'` with `is_error: false` gives Claude neither an explicit error signal nor enough information to fix the parameter.",
+        "Immediately aborting throws away Claude's ability to self-correct a recoverable input formatting mistake.",
+        "Returning raw stack traces and environment variables wastes context tokens and risks leaking internal architecture or secrets.",
+        "Correct. Setting `is_error: true` clearly signals tool failure, and concise actionable recovery hints allow Claude to call `lookup_account_by_email` or reformat the ID cleanly without leaking internals."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_004",
+      "domain": "tools_and_mcp",
+      "skill": "tool_design_and_error_recovery",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An invoice-processing pipeline has two sequential API turns: on Turn 1, Claude MUST invoke the `record_invoice_fields` tool (never replying in plain prose); on Turn 2, after tools have already executed, Claude must write a final human-readable summary while being prevented from making any further tool calls even though `tools` remain in the cached prefix. Which `tool_choice` values satisfy Turn 1 and Turn 2?",
+      "artifact_md": "```python\n# Turn 1: Must invoke `record_invoice_fields` specifically\nresp1 = client.messages.create(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=1024,\n    tools=TOOLS,\n    tool_choice=TURN_1_CHOICE,\n    messages=messages,\n)\n\n# Turn 2: Keep TOOLS in request for prompt-cache hit, but forbid calling any tool\nresp2 = client.messages.create(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=1024,\n    tools=TOOLS,\n    tool_choice=TURN_2_CHOICE,\n    messages=messages_with_tool_result,\n)\n```",
+      "options": [
+        "Turn 1: `{\"type\": \"auto\"}`; Turn 2: `{\"type\": \"any\"}`",
+        "Turn 1: `{\"type\": \"tool\", \"name\": \"record_invoice_fields\"}`; Turn 2: `{\"type\": \"none\"}`",
+        "Turn 1: `{\"type\": \"any\"}`; Turn 2: omit `tools` completely and set `tool_choice: {\"type\": \"auto\"}`",
+        "Turn 1: `{\"type\": \"required\"}`; Turn 2: `{\"type\": \"disabled\"}`"
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "`auto` allows Claude to reply in prose on Turn 1, and `any` forces a tool call on Turn 2—the exact opposite of the requirement.",
+        "Correct. `{\"type\": \"tool\", \"name\": \"record_invoice_fields\"}` forces invocation of that specific tool on Turn 1, and `{\"type\": \"none\"}` prevents any tool call on Turn 2 while allowing `tools` to remain present (preserving prompt-cache prefix compatibility and tool history validity).",
+        "`any` allows Claude to pick a different tool from `TOOLS` on Turn 1, and omitting `tools` on Turn 2 both invalidates the cached tool prefix and can break API validation when `tool_use`/`tool_result` blocks exist in history.",
+        "`required` and `disabled` are not valid Anthropic Messages API `tool_choice` types (valid types are `auto`, `any`, `tool`, and `none`)."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_005",
+      "domain": "tools_and_mcp",
+      "skill": "tool_design_and_error_recovery",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "In response to a user asking to compare Q3 revenue across three regions, Claude returns the assistant message below containing three parallel `tool_use` blocks. Which two statements describe valid Messages API protocol handling and execution control? Select 2.",
+      "artifact_md": "```json\n{\n  \"role\": \"assistant\",\n  \"stop_reason\": \"tool_use\",\n  \"content\": [\n    { \"type\": \"tool_use\", \"id\": \"toolu_01A\", \"name\": \"get_revenue\", \"input\": { \"region\": \"NA\", \"quarter\": \"Q3\" } },\n    { \"type\": \"tool_use\", \"id\": \"toolu_01B\", \"name\": \"get_revenue\", \"input\": { \"region\": \"EMEA\", \"quarter\": \"Q3\" } },\n    { \"type\": \"tool_use\", \"id\": \"toolu_01C\", \"name\": \"get_revenue\", \"input\": { \"region\": \"APAC\", \"quarter\": \"Q3\" } }\n  ]\n}\n```",
+      "options": [
+        "The immediately following `user` message must include a `tool_result` block for EVERY `tool_use_id` (`toolu_01A`, `toolu_01B`, `toolu_01C`), placed before any trailing text blocks in that user turn.",
+        "Send three separate consecutive `user` messages—one for each `tool_result`—so the API processes them in order.",
+        "Return only `toolu_01A` first and omit `toolu_01B` and `toolu_01C` until Claude asks for them again.",
+        "Execute the three read-only calls concurrently on the client to minimize latency, or set `disable_parallel_tool_use: true` inside `tool_choice` if a workflow requires strictly one tool call per turn.",
+        "Parallel `tool_use` blocks are executed automatically on Anthropic's servers, so the client should pass the assistant message back unchanged without `tool_result` blocks."
+      ],
+      "correct_indices": [0, 3],
+      "rationales": [
+        "Correct. The Messages API requires every `tool_use` block in an assistant turn to be matched by a corresponding `tool_result` block with matching `tool_use_id` in the very next single `user` message (before any text content).",
+        "Splitting `tool_result` blocks across multiple `user` messages violates the required alternating user/assistant structure and leaves unmatched `tool_use_id`s on the first user turn.",
+        "Omitting any `tool_use_id` in the next user turn triggers a 400 validation error from the Messages API.",
+        "Correct. Independent client-side tool calls can be awaited concurrently (e.g., `asyncio.gather`) for faster turnaround, and if an application needs sequential single-tool turns it can pass `\"disable_parallel_tool_use\": true` inside `tool_choice`.",
+        "Custom `tool_use` blocks with `stop_reason: \"tool_use\"` are client-executed; Anthropic servers never execute them."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_006",
+      "domain": "tools_and_mcp",
+      "skill": "tool_design_and_error_recovery",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An operations agent hits a loop limit after calling `issue_refund` 12 times in a row when a customer requests a refund above the support agent's authorization tier. Inspect the tool wrapper below. Why does Claude keep retrying, and what is the cleanest fix?",
+      "artifact_md": "```python\ndef handle_issue_refund(args: dict) -> dict:\n    resp = payments_api.refund(args[\"charge_id\"], args[\"amount_cents\"])\n    if resp.status_code != 200:\n        # HTTP 403 body: {\"code\": \"REFUND_LIMIT_EXCEEDED\", \"max_cents\": 5000}\n        return {\"is_error\": True, \"content\": \"Refund request failed. Please try again.\"}\n    return {\"is_error\": False, \"content\": resp.text}\n```",
+      "options": [
+        "Remove `is_error: True` so Claude assumes the refund succeeded and stops calling the tool.",
+        "Increase the agent loop limit from 12 to 50 so Claude eventually gives up naturally.",
+        "Distinguish non-retryable authorization/business errors from transient failures: return structured error details (`retryable: false`, `reason: \"REFUND_LIMIT_EXCEEDED\"`, `max_cents: 5000`) and instruct Claude to escalate via `create_approval_ticket` instead of retrying.",
+        "Switch `tool_choice` to `{\"type\": \"any\"}` after the first 403 response."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Returning `is_error: False` on a failed refund would make Claude falsely tell the customer their refund succeeded.",
+        "Raising the loop limit wastes tokens and hammers the payments API with 50 guaranteed 403 failures.",
+        "Correct. The generic `'Please try again'` text actively encourages retries on a permanent policy block. Returning explicit non-retryable semantics plus the exact limit and approved escalation tool breaks the loop immediately.",
+        "Setting `tool_choice: any` would force another tool call instead of allowing Claude to explain the policy limit or escalate appropriately."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_007",
+      "domain": "tools_and_mcp",
+      "skill": "tool_design_and_error_recovery",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A platform team auto-generates 90 Claude tools directly 1:1 from every internal REST microservice endpoint (`get_user_v1`, `get_user_meta`, `get_user_org`, `list_user_flags`, etc.). Each turn now sends ~19,000 input tokens of tool schemas before the first user message, and tool-selection accuracy has dropped to 68%. What architectural redesign best solves both issues?",
+      "artifact_md": null,
+      "options": [
+        "Consolidate fine-grained endpoints into a smaller set of high-level, workflow-oriented tools (and/or use dynamic tool discovery/loading so only task-relevant tool definitions enter the active context).",
+        "Keep all 90 tools in every turn, but remove all parameter `description` fields to shrink token count.",
+        "Replace all 90 tools with a single `raw_http_request(method, url, headers, body)` tool with full internal network access.",
+        "Duplicate the 90 tool definitions inside the user message so Claude pays closer attention to them."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. High-level, workflow-aligned tools (e.g., `get_customer_profile` aggregating user/org/flags) and dynamic tool loading dramatically reduce schema token overhead, remove overlapping ambiguity, and improve tool-selection accuracy.",
+        "Stripping parameter descriptions degrades accuracy even further because Claude loses the semantic guidance needed to populate parameters correctly.",
+        "Exposing an unrestricted `raw_http_request` tool creates severe SSRF/least-privilege security risks and forces Claude to guess undocumented internal endpoints.",
+        "Duplicating 19,000 tokens of schemas doubles input cost and adds noise without reducing selection ambiguity."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_008",
+      "domain": "tools_and_mcp",
+      "skill": "client_vs_server_tools",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "Compare the two Messages API responses below returned to the same application. How does execution responsibility differ between Response A and Response B?",
+      "artifact_md": "```json\n// Response A\n{\n  \"stop_reason\": \"tool_use\",\n  \"content\": [\n    { \"type\": \"tool_use\", \"id\": \"toolu_01XYZ\", \"name\": \"get_warehouse_stock\", \"input\": { \"sku\": \"A-100\" } }\n  ]\n}\n\n// Response B\n{\n  \"stop_reason\": \"end_turn\",\n  \"content\": [\n    { \"type\": \"server_tool_use\", \"id\": \"srvtoolu_0199\", \"name\": \"web_search\", \"input\": { \"query\": \"Anthropic API status\" } },\n    { \"type\": \"web_search_tool_result\", \"tool_use_id\": \"srvtoolu_0199\", \"content\": [{\"type\": \"web_search_result\", \"url\": \"https://status.anthropic.com\", \"title\": \"Status\"}] },\n    { \"type\": \"text\", \"text\": \"All Anthropic API services are currently operational.\" }\n  ]\n}\n```",
+      "options": [
+        "Both responses require the client application to execute the tool locally and send back a `tool_result` block.",
+        "In Response A, `get_warehouse_stock` is a client-executed tool (`stop_reason: \"tool_use\"`), so the client must run it and send a `tool_result`; in Response B, `web_search` was executed on Anthropic's servers within the same request and already completed (`stop_reason: \"end_turn\"`).",
+        "In Response A, Anthropic's servers executed `get_warehouse_stock` asynchronously; in Response B, the client must re-run `web_search` to confirm citations.",
+        "Response B is malformed because `server_tool_use` blocks can never appear in the same response as `text` blocks."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Response B already contains `web_search_tool_result` and ended with `stop_reason: \"end_turn\"`; the client does not execute `web_search`.",
+        "Correct. Client tools pause generation with `stop_reason: \"tool_use\"` and a `tool_use` block for the application to execute; Anthropic server-executed tools (`server_tool_use`) run inside Anthropic's infrastructure and return their results inline.",
+        "Anthropic servers have no access to the client's `get_warehouse_stock` implementation, and clients do not re-execute completed server-side searches.",
+        "Anthropic server-executed responses routinely interleave `server_tool_use`, the corresponding server result block, and final `text` blocks in a single turn."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_009",
+      "domain": "tools_and_mcp",
+      "skill": "client_vs_server_tools",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A research workflow uses Anthropic's server-executed tools (`web_search` and `code_execution`). On complex multi-step queries, the API periodically returns the response below with `stop_reason: \"pause_turn\"` before Claude finishes its final answer. How should your client loop handle `pause_turn`?",
+      "artifact_md": "```json\n{\n  \"id\": \"msg_01PauseExample\",\n  \"role\": \"assistant\",\n  \"stop_reason\": \"pause_turn\",\n  \"content\": [\n    { \"type\": \"text\", \"text\": \"I have gathered the first three quarterly filings and started running the Python comparison...\" },\n    { \"type\": \"server_tool_use\", \"id\": \"srvtoolu_04\", \"name\": \"web_search\", \"input\": { \"query\": \"Q4 revenue filing\" } },\n    { \"type\": \"web_search_tool_result\", \"tool_use_id\": \"srvtoolu_04\", \"content\": [...] }\n  ]\n}\n```",
+      "options": [
+        "Treat `pause_turn` as an unrecoverable HTTP 500 error and discard the response.",
+        "Execute `srvtoolu_04` locally on the client and send a `tool_result` block with `tool_use_id: \"srvtoolu_04\"`.",
+        "Delete the `server_tool_use` and `web_search_tool_result` blocks and ask the user to re-enter the prompt.",
+        "Append the assistant's returned `content` as an `assistant` message to `messages` and send a follow-up `messages.create` request (up to a bounded continuation limit) so Claude can resume the server-side turn where it paused."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "`pause_turn` is an expected control signal for long-running server-side tool loops, not a failure.",
+        "`srvtoolu_04` is a server-executed tool whose result is already present; the client must not fabricate a `tool_result` for it.",
+        "Discarding the partial progress wastes tokens/search budget and breaks continuation state.",
+        "Correct. When `stop_reason == \"pause_turn\"`, sending the assistant's partial `content` back in `messages` (without modifying server blocks) lets Claude seamlessly continue its server-side execution until `end_turn` (or `tool_use` if a client tool is called), guarded by a max-continuations cap."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_010",
+      "domain": "tools_and_mcp",
+      "skill": "client_vs_server_tools",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "Your sales-intelligence agent combines Anthropic's server-executed `web_search` tool with a client-executed custom tool `get_internal_deal_notes`. During Turn 1, Claude performs a `web_search` on Anthropic's servers and then pauses with `stop_reason: \"tool_use\"` requesting `get_internal_deal_notes`. Look at the client loop below—what must line `A` append to `messages` before appending the client `tool_result`?",
+      "artifact_md": "```python\nresp = client.messages.create(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=2048,\n    tools=[WEB_SEARCH_SERVER_TOOL, GET_INTERNAL_DEAL_NOTES_TOOL],\n    messages=messages,\n)\n\nif resp.stop_reason == \"tool_use\":\n    # Line A: append assistant turn to messages\n    messages.append({\"role\": \"assistant\", \"content\": ???})\n    client_results = run_client_tools_only(resp.content)\n    messages.append({\"role\": \"user\", \"content\": client_results})\n```",
+      "options": [
+        "Pass the complete `resp.content` list unmodified (preserving `server_tool_use`, `web_search_tool_result`, `text`, and `tool_use` blocks), while `run_client_tools_only` generates `tool_result` blocks exclusively for `type == \"tool_use\"` blocks.",
+        "Filter `resp.content` to keep only `type == \"tool_use\"` blocks, and return `tool_result` blocks for both `tool_use` and `server_tool_use`.",
+        "Convert every `server_tool_use` block's `type` to `\"tool_use\"` and re-execute the web search locally.",
+        "Do not append the assistant turn at all; only append the `user` message containing `client_results`."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. Preserving the full `resp.content` maintains server-tool search results, citations, and reasoning context while the client supplies `tool_result` blocks strictly for its own client-side `tool_use` blocks.",
+        "Stripping server blocks erases the web search results Claude just gathered, and sending `tool_result` for `server_tool_use` violates the API protocol.",
+        "Mutating server tool block types breaks schema contracts and duplicates work already executed on Anthropic's servers.",
+        "Omitting the assistant turn leaves orphaned `tool_result` blocks with no preceding `tool_use` turn, causing an API 400 error."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_011",
+      "domain": "tools_and_mcp",
+      "skill": "client_vs_server_tools",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "A regulated financial firm is building a research assistant that must (1) query confidential portfolio holdings inside an air-gapped private VPC PostgreSQL database whose credentials must never leave the VPC, and (2) gather public SEC press releases and news from specific approved public websites. Which two architectural choices respect security and network boundaries? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "Pass the private VPC database username, password, and internal IP into Anthropic's server-executed code execution container so it can query PostgreSQL directly.",
+        "Implement portfolio lookups as a client-executed custom tool (or internal MCP server inside the VPC) so database credentials, SQL access, and network connectivity stay strictly inside the firm's boundary, returning only least-privilege query results.",
+        "Disable all tools and paste the entire 40 GB PostgreSQL database into the system prompt.",
+        "Use `computer_use` to have Claude remotely control a production DBA's laptop over the public internet.",
+        "Use Anthropic's server-executed `web_search` tool configured with `allowed_domains` (and `max_uses`) for the public SEC/news research, ensuring no confidential VPC credentials or restricted PII are placed in search queries."
+      ],
+      "correct_indices": [1, 4],
+      "rationales": [
+        "Anthropic's server-side sandbox cannot reach an air-gapped private VPC and must never receive production database credentials.",
+        "Correct. Client-executed tools or internal VPC-hosted MCP servers keep credentials, authorization checks, and network access inside the enterprise perimeter while exposing only scoped, parameterized read results to Claude.",
+        "A 40 GB database cannot fit in a context window and violates least-privilege data minimization.",
+        "Controlling a production DBA's workstation over the internet is an extreme security violation compared to structured read-only API/SQL tools.",
+        "Correct. Anthropic's server-executed `web_search` with `allowed_domains` and `max_uses` handles public web research cleanly without requiring the firm to run web-scraping infrastructure, provided prompts/guardrails prevent leaking confidential data into search queries."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_012",
+      "domain": "tools_and_mcp",
+      "skill": "client_vs_server_tools",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A developer-documentation assistant uses Anthropic's server-executed `web_search` tool, but stakeholders want to guarantee that search results come exclusively from `docs.anthropic.com` and `modelcontextprotocol.io`, and that each API request performs at most 3 searches to cap cost and latency. Inspect the tool configuration below—which change achieves both constraints?",
+      "artifact_md": "```json\n{\n  \"type\": \"web_search_20250305\",\n  \"name\": \"web_search\"\n}\n```",
+      "options": [
+        "Add `\"allowed_domains\": [\"docs.anthropic.com\", \"modelcontextprotocol.io\"]` AND `\"blocked_domains\": [\"*\"]` in the same tool definition.",
+        "Leave the tool config unchanged and ask Claude politely in the user prompt not to search more than 3 times.",
+        "Add `\"allowed_domains\": [\"docs.anthropic.com\", \"modelcontextprotocol.io\"]` and `\"max_uses\": 3` to the `web_search` tool definition.",
+        "Set `max_tokens: 3` on the Messages API request."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "`allowed_domains` and `blocked_domains` are mutually exclusive in the `web_search` tool configuration and cannot be combined in the same tool object.",
+        "Prompt instructions alone are soft guidance and do not enforce hard domain filtering or hard search-count caps.",
+        "Correct. `allowed_domains` enforces server-side domain restriction and `max_uses` enforces a strict per-request ceiling on how many times the server tool may execute.",
+        "`max_tokens` limits generated output tokens, not tool invocation counts."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_013",
+      "domain": "tools_and_mcp",
+      "skill": "client_vs_server_tools",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An architect is comparing Anthropic's server-executed `code_execution` tool against client-executed `computer_use` (GUI desktop automation) for two separate features. Review the comparison notes below. Which statement accurately characterizes the operational difference?",
+      "artifact_md": "```text\nFeature 1: Run Python/pandas statistical analysis on an uploaded 2 MB CSV file.\nFeature 2: Automate clicking through a legacy Windows/Linux desktop ERP app that has no API.\n```",
+      "options": [
+        "Both `code_execution` and `computer_use` execute completely inside Anthropic's servers, requiring zero client-side execution loops.",
+        "Server-executed `code_execution` runs Python inside an Anthropic-managed sandbox without extra client round trips (ideal for Feature 1), whereas `computer_use` is client-executed—Claude returns GUI action `tool_use` calls that the customer's isolated container/VM must execute and report back via screenshot `tool_result` blocks (required for Feature 2).",
+        "`computer_use` has lower latency and lower security risk than `code_execution` because it interacts only with pixels.",
+        "Feature 1 should use `computer_use` to open Excel in a VM because `code_execution` cannot process CSV files."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "`computer_use` is NOT server-executed; Anthropic returns action intents (`tool_use`), and the client infrastructure executes clicks/keystrokes and captures screenshots.",
+        "Correct. Server-executed `code_execution` eliminates client sandbox maintenance and network round trips for pure programmatic data processing, whereas `computer_use` requires a client-controlled isolated VM/container loop to safely execute desktop actions and return updated screenshots.",
+        "GUI automation via `computer_use` involves multi-turn screenshot round trips (higher latency/tokens) and broad UI surface area (requiring strict VM isolation), making it heavier and higher-risk than structured code execution.",
+        "Programmatic Python/pandas analysis in `code_execution` is vastly faster, cheaper, and more reliable for CSV processing than driving a desktop spreadsheet GUI."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_014",
+      "domain": "tools_and_mcp",
+      "skill": "client_vs_server_tools",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "To reduce input tokens in a multi-turn research chat that mixes `web_search` (server tool) and `save_brief` (client tool), a developer adds the history cleaner below before every API call. Users immediately report broken citations and Claude repeatedly executing identical web searches on follow-up turns. What is causing this bug?",
+      "artifact_md": "```python\ndef trim_assistant_blocks(content_blocks: list[dict]) -> list[dict]:\n    # Developer attempt to save tokens before appending to conversation history\n    return [\n        b for b in content_blocks\n        if b[\"type\"] not in (\"server_tool_use\", \"web_search_tool_result\")\n    ]\n```",
+      "options": [
+        "`web_search` only works on single-turn requests and is unsupported in multi-turn conversations.",
+        "Removing `server_tool_use` blocks causes the Messages API to disable `save_brief` permanently.",
+        "The function also needs to delete all `text` blocks so only `tool_use` blocks remain in history.",
+        "Stripping `server_tool_use` and `web_search_tool_result` blocks erases the grounded search evidence and citation references from conversation history, forcing Claude to re-search on subsequent turns and breaking citation continuity."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "`web_search` fully supports multi-turn conversations when returned content blocks are properly preserved in history.",
+        "Removing server blocks does not disable client tools; it destroys the evidence those server tools retrieved.",
+        "Deleting `text` blocks would erase Claude's own previous answers from the conversation.",
+        "Correct. Server tool invocations and results carry the retrieved snippets and citation payloads Claude relies on across turns. Stripping them blinds Claude to prior search results, causing redundant searches and broken/unverified citations; context compaction should instead summarize older completed turns safely."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_015",
+      "domain": "tools_and_mcp",
+      "skill": "mcp_transport_and_auth",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "You are designing an MCP server for your engineering team's analytics warehouse. Review the three capabilities listed below. How should each be modeled using the three core Model Context Protocol primitives (`Tools`, `Resources`, and `Prompts`)?",
+      "artifact_md": "```json\n{\n  \"item_1\": \"Execute a parameterized read-only SQL query when Claude decides it needs fresh metrics\",\n  \"item_2\": \"Expose the current warehouse table schema at URI warehouse://schemas/production as read-only context\",\n  \"item_3\": \"Provide a reusable '/weekly-kpi-audit' slash-command workflow template explicitly triggered by the user\"\n}\n```",
+      "options": [
+        "`item_1` = **Tool** (model-controlled executable action), `item_2` = **Resource** (application-controlled URI-addressed read-only context), `item_3` = **Prompt** (user-controlled reusable workflow template).",
+        "`item_1` = **Resource**, `item_2` = **Prompt**, `item_3` = **Tool**.",
+        "`item_1` = **Tool**, `item_2` = **Tool**, `item_3` = **Resource**—because MCP does not have a Prompt primitive.",
+        "`item_1` = **Prompt**, `item_2` = **Resource**, `item_3` = **Tool**."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. In MCP, Tools are model-controlled executable functions, Resources are URI-identified read-only data/context attached by the host/application, and Prompts are user-controlled templated workflows/slash commands.",
+        "Resources are read-only data (not SQL execution), Prompts are user-invoked templates (not static schemas), and Tools are model-invoked actions.",
+        "MCP defines all three first-class primitives: Tools, Resources, and Prompts.",
+        "SQL execution triggered by the model is a Tool, while a user-triggered `/weekly-kpi-audit` template is a Prompt."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_016",
+      "domain": "tools_and_mcp",
+      "skill": "mcp_transport_and_auth",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A developer builds a local Python MCP server using `stdio` transport. When Claude Code or an MCP host launches it, the connection immediately fails with `JSON-RPC parse error: Unexpected token 'S' at position 0`. Inspect the server startup snippet below. What is the exact cause and fix?",
+      "artifact_md": "```python\nfrom mcp.server.fastmcp import FastMCP\n\nmcp = FastMCP(\"inventory-server\")\n\nprint(\"Starting inventory MCP server... connecting to SQLite\")\n\n@mcp.tool()\ndef get_sku(sku_id: str) -> dict:\n    print(f\"Fetching SKU {sku_id}\")\n    return {\"sku_id\": sku_id, \"qty\": 42}\n\nif __name__ == \"__main__\":\n    mcp.run(transport=\"stdio\")\n```",
+      "options": [
+        "FastMCP cannot use SQLite over `stdio`; switch to PostgreSQL.",
+        "The server must prefix every `print()` statement with `DEBUG:` so the MCP client knows to ignore it.",
+        "`stdio` transport reserves `stdout` exclusively for JSON-RPC protocol frames; `print()` writes plain text to `stdout` and corrupts the stream. Route all logs to `sys.stderr` (e.g., `logging` configured with `StreamHandler(sys.stderr)`) or a log file.",
+        "The `sku_id` parameter must be named `id` in `stdio` MCP tools."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "SQLite works fine in `stdio` MCP servers; the crash happens before any database query even runs.",
+        "Any non-JSON-RPC bytes on `stdout`—even prefixed with `DEBUG:`—corrupt the `stdio` JSON-RPC message stream.",
+        "Correct. In MCP `stdio` transport, `stdin` and `stdout` carry strictly framed JSON-RPC messages; any `print()` or library output to `stdout` breaks framing (`Unexpected token 'S'` from `'Starting...'`). All logging must go to `stderr` or a file.",
+        "MCP tool parameter names are defined freely by the tool's JSON Schema and do not need to be named `id`."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_017",
+      "domain": "tools_and_mcp",
+      "skill": "mcp_transport_and_auth",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "Your engineering organization needs to deploy two MCP servers: Server A inspects local Git repositories on a developer's own laptop from Claude Code, while Server B is a centrally managed, multi-user enterprise Jira/Confluence connector hosted on Kubernetes behind an API gateway. Which transport pairing fits the MCP specification?",
+      "artifact_md": null,
+      "options": [
+        "Use `stdio` for both Server A and Server B by SSH-tunneling every developer's `stdin`/`stdout` into Kubernetes pods.",
+        "Use Streamable HTTP for Server A (requiring every developer to run a TLS web server for local Git) and `stdio` for Server B.",
+        "Use raw UDP sockets for Server A and FTP for Server B.",
+        "Use `stdio` transport for Server A (local single-user subprocess spawned by the host) and Streamable HTTP transport for Server B (remote, multi-client network server supporting standard HTTP auth and load balancing)."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Tunneling `stdio` over SSH into Kubernetes pods is brittle, unscalable, and bypasses standard HTTP auth/observability.",
+        "This reverses the transports: `stdio` is built for local subprocesses, and remote Kubernetes servers cannot be spawned locally as `stdio` subprocesses for multi-user access.",
+        "UDP and FTP are not MCP transports.",
+        "Correct. MCP defines `stdio` for local host-spawned subprocesses and Streamable HTTP for remote, networked, multi-user MCP servers integrating with standard HTTP infrastructure and OAuth."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_018",
+      "domain": "tools_and_mcp",
+      "skill": "mcp_transport_and_auth",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A teammate opens a pull request adding the project-level `.mcp.json` file below to a shared Git repository so every developer can connect Claude Code to the internal Linear MCP server. During security review, what critical issue do you flag and how should `.mcp.json` be corrected?",
+      "artifact_md": "```json\n{\n  \"mcpServers\": {\n    \"linear-internal\": {\n      \"type\": \"http\",\n      \"url\": \"https://mcp.internal.example.com/linear\",\n      \"headers\": {\n        \"Authorization\": \"Bearer lin_api_9f8a7b6c5d4e3f2a1b0c\"\n      }\n    }\n  }\n}\n```",
+      "options": [
+        "Change `\"type\": \"http\"` to `\"type\": \"stdio\"` because `.mcp.json` does not support remote URLs.",
+        "Revoke the leaked token and replace the hardcoded bearer token with environment variable expansion (e.g., `\"Bearer ${LINEAR_MCP_TOKEN}\"`) or configure OAuth 2.0 interactive authentication so secrets are never committed to version control.",
+        "Base64-encode the bearer token inside `.mcp.json` so Git secret scanners will ignore it.",
+        "Move the hardcoded token from `headers` into a URL query parameter (`?token=lin_api_...`)."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "`.mcp.json` supports both local `stdio` servers and remote `http` (Streamable HTTP) servers.",
+        "Correct. Committing live credentials into a repo `.mcp.json` exposes secrets to everyone with repo access and breaks per-user attribution; revoke the exposed token and use `${ENV_VAR}` expansion or per-user OAuth 2.0.",
+        "Base64 is trivial reversible encoding, not secret protection, and deliberately bypassing secret scanners is an anti-pattern.",
+        "Putting secrets in URL query parameters still commits them to Git AND additionally leaks them into proxy and web server access logs."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_019",
+      "domain": "tools_and_mcp",
+      "skill": "mcp_transport_and_auth",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "You are implementing authentication for a remote Streamable HTTP MCP server used by 400 engineers. Review the unauthenticated probe response below. Which two practices align with the MCP OAuth 2.0 authorization architecture and security best practices? Select 2.",
+      "artifact_md": "```http\nHTTP/1.1 401 Unauthorized\nWWW-Authenticate: Bearer resource_metadata=\"https://mcp.corp.example.com/.well-known/oauth-protected-resource\"\nContent-Type: application/json\n\n{\"error\": \"unauthorized\", \"message\": \"Valid OAuth 2.0 access token required\"}\n```",
+      "options": [
+        "Implement OAuth 2.0 with PKCE and RFC 9728 Protected Resource Metadata discovery (advertised via `WWW-Authenticate` on `401`) so compliant MCP clients can discover the authorization server and obtain per-user tokens.",
+        "Issue a single permanent admin bearer token shared by all 400 engineers so token refresh is never needed.",
+        "Validate the token's audience (`aud`/resource indicator) and narrow scopes on every MCP request so tokens issued for another API cannot be replayed against the MCP server and each user only accesses permitted tools/data.",
+        "Accept tokens passed over plain unencrypted HTTP (`http://`) on public networks to reduce TLS handshake latency.",
+        "Disable `401 Unauthorized` responses and return `200 OK` with an empty tool list when authentication fails."
+      ],
+      "correct_indices": [0, 2],
+      "rationales": [
+        "Correct. The MCP authorization spec builds on OAuth 2.0 with PKCE and Protected Resource Metadata (`/.well-known/oauth-protected-resource` advertised in `WWW-Authenticate`) to enable standardized client discovery and per-user auth.",
+        "A shared static admin token violates least privilege, prevents per-user audit trails, and makes revocation/rotation painful.",
+        "Correct. Strict audience/resource validation prevents confused-deputy / token-passthrough replay attacks, and least-privilege scopes bound what each authenticated user can invoke.",
+        "Sending bearer tokens over unencrypted HTTP exposes credentials to trivial interception.",
+        "Returning `200 OK` with an empty tool list breaks OAuth discovery flows—clients rely on `401 Unauthorized` + `WWW-Authenticate` to trigger authorization."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_020",
+      "domain": "tools_and_mcp",
+      "skill": "mcp_transport_and_auth",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "During startup, an MCP client sends an `initialize` request and receives the server's `InitializeResult` below. Which two client behaviors conform to MCP lifecycle and capability negotiation? Select 2.",
+      "artifact_md": "```json\n{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"result\": {\n    \"protocolVersion\": \"2025-06-18\",\n    \"capabilities\": {\n      \"tools\": { \"listChanged\": true },\n      \"resources\": { \"subscribe\": false, \"listChanged\": false }\n    },\n    \"serverInfo\": { \"name\": \"crm-mcp\", \"version\": \"1.4.0\" }\n  }\n}\n```",
+      "options": [
+        "Call `prompts/list` immediately after `initialize` to verify whether the server accidentally forgot to declare prompts.",
+        "Call `resources/subscribe` on every resource URI so the client receives real-time push updates.",
+        "Send the `notifications/initialized` notification to complete the handshake before issuing normal operational requests, and avoid calling `prompts/*` methods since the server did not advertise the `prompts` capability.",
+        "Ignore the `protocolVersion` returned by the server even if the client does not support it.",
+        "Listen for `notifications/tools/list_changed` and re-fetch `tools/list` when notified, because the server declared `tools.listChanged: true`."
+      ],
+      "correct_indices": [2, 4],
+      "rationales": [
+        "Clients must respect negotiated capabilities and not invoke primitives (`prompts/*`) that the server did not advertise.",
+        "The server explicitly declared `resources.subscribe: false`, so calling `resources/subscribe` is unsupported.",
+        "Correct. Completing the MCP handshake requires the client to send `notifications/initialized`, and capability negotiation means only invoking features advertised by the peer.",
+        "If the server returns a `protocolVersion` the client cannot support, the client should disconnect cleanly rather than speaking an incompatible protocol.",
+        "Correct. `tools.listChanged: true` signals that the server may dynamically add/remove/modify tools during a session and will emit `notifications/tools/list_changed` so the client can refresh via `tools/list`."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "mcp_021",
+      "domain": "tools_and_mcp",
+      "skill": "mcp_transport_and_auth",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "After scaling a stateful Streamable HTTP MCP server from 1 Kubernetes replica to 3 replicas behind a round-robin load balancer, clients successfully complete `initialize` (receiving an `Mcp-Session-Id` header) but then intermittently fail on `tools/call` with the HTTP response below. What is the root cause and proper architectural fix?",
+      "artifact_md": "```http\nPOST /mcp HTTP/1.1\nHost: mcp.corp.example.com\nMcp-Session-Id: sess_7c91e04b\nContent-Type: application/json\n\n{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"run_report\"}}\n\n--- Response ---\nHTTP/1.1 404 Not Found\n{\"error\": \"Session not found\"}\n```",
+      "options": [
+        "MCP Streamable HTTP does not support `POST /mcp`; change all `tools/call` requests to `GET /mcp`.",
+        "The `Mcp-Session-Id` header must be omitted on `tools/call` and sent only during `initialize`.",
+        "Session state is stored only in local process memory on Replica 1, so round-robin requests routed to Replica 2 or 3 return `404 Not Found`; fix the server by externalizing session state (e.g., Redis), running stateless mode, or enabling session-affinity routing on `Mcp-Session-Id`—and have clients re-initialize a new session when receiving `404`.",
+        "HTTP `404` means the `run_report` tool crashed with a Python exception; wrap `run_report` in a `try/except` block."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "In MCP Streamable HTTP, client-to-server JSON-RPC requests (`initialize`, `tools/list`, `tools/call`) are sent via `POST` to the MCP endpoint.",
+        "When a stateful server assigns an `Mcp-Session-Id` during `initialize`, the client MUST include that header on subsequent requests.",
+        "Correct. In-memory session maps break under horizontal scaling with round-robin load balancing. Externalizing session state, using stateless Streamable HTTP mode, or routing consistently by `Mcp-Session-Id` fixes server-side routing, and per the MCP Streamable HTTP spec, clients encountering `404` for an expired/missing session should re-run `initialize`.",
+        "Tool execution errors return a JSON-RPC result with `isError: true`, whereas HTTP `404` for a stateful Streamable HTTP endpoint specifically indicates the session ID is unknown or expired."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    }
+  ]
+}

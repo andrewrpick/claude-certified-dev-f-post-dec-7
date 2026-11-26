@@ -1,0 +1,55 @@
+"""Headless Streamlit AppTest smoke verification against an isolated temp database."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from ccdvf_prep.db import get_connection, init_db
+from tests.conftest import populate_mock_capable_db
+
+APP_PATH = Path(__file__).resolve().parents[1] / "src" / "ccdvf_prep" / "app.py"
+
+
+def test_streamlit_app_boots_cleanly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    db_file = tmp_path / "ui_smoke.db"
+    monkeypatch.setenv("CCDVF_DB_PATH", str(db_file))
+
+    at = AppTest.from_file(str(APP_PATH), default_timeout=15)
+    at.run()
+    assert not at.exception
+    assert any("CCDV-F Exam Prep" in title.value for title in at.title)
+
+
+@pytest.mark.parametrize(
+    ("page_func_path", "expected_title"),
+    [
+        ("ccdvf_prep.ui.pages.home:render_home_page", "CCDV-F Exam Prep"),
+        ("ccdvf_prep.ui.pages.drill:render_drill_page", "Domain & Skill Drill"),
+        ("ccdvf_prep.ui.pages.simulator:render_simulator_page", "Full Exam Simulator"),
+        ("ccdvf_prep.ui.pages.review:render_review_page", "Weak-Spot Review Queue"),
+        ("ccdvf_prep.ui.pages.analytics:render_analytics_page", "Analytics Dashboard"),
+        ("ccdvf_prep.ui.pages.bank:render_bank_page", "Question Bank Management"),
+    ],
+)
+def test_all_streamlit_pages_render_without_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    page_func_path: str,
+    expected_title: str,
+) -> None:
+    db_file = tmp_path / "pages_smoke.db"
+    conn = get_connection(db_file)
+    init_db(conn)
+    populate_mock_capable_db(conn, extra_per_domain=2)
+    conn.close()
+
+    monkeypatch.setenv("CCDVF_DB_PATH", str(db_file))
+    module_name, func_name = page_func_path.split(":")
+    script = f"from {module_name} import {func_name}\n{func_name}()\n"
+    at = AppTest.from_string(script, default_timeout=15)
+    at.run()
+    assert not at.exception
+    assert any(expected_title in title.value for title in at.title)

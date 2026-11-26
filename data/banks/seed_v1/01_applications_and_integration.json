@@ -1,0 +1,1120 @@
+{
+  "name": "CCDV-F v1.1 Seed Bank — Applications and Integration",
+  "version": "1.1",
+  "description": "42 scenario-based CCDV-F v1.1 practice questions covering Messages API & streaming, Files & Message Batches workflows, and API error handling & resilience.",
+  "questions": [
+    {
+      "id": "app_001",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A backend engineer builds an SSE consumer for the Anthropic Messages API to stream tokens to a web client, but the rendered text drops occasional fragments and throws a `KeyError` on non-text events. Inspect the handler below. What is the primary defect?",
+      "artifact_md": "```python\nwith client.messages.stream(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=1024,\n    messages=[{\"role\": \"user\", \"content\": prompt}],\n) as stream:\n    for event in stream:\n        if event.type == \"content_block_delta\":\n            yield event.delta[\"text\"]\n```",
+      "options": [
+        "The handler assumes every `content_block_delta` contains a `text` field instead of checking `event.delta.type == \"text_delta\"` (and accessing SDK attributes safely), which fails on `input_json_delta` or `thinking_delta` blocks.",
+        "`content_block_delta` events only carry complete paragraphs at the end of a turn; individual tokens are emitted under `message_delta`.",
+        "Calling `client.messages.stream()` returns raw bytes that must be decoded with `json.loads()` before inspecting `event.type`.",
+        "The `max_tokens` parameter cannot be used with streaming requests because token limits are only enforced on synchronous responses."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. `content_block_delta` is emitted for multiple delta subtypes (`text_delta`, `input_json_delta`, `thinking_delta`, `citations_delta`, `signature_delta`). Code should check `event.delta.type == \"text_delta\"` (or iterate `stream.text_stream`) rather than assuming every delta has a `text` key.",
+        "Incorrect. `message_delta` carries top-level updates such as `stop_reason`, `stop_sequence`, and cumulative output token usage—not streamed text tokens.",
+        "Incorrect. The official Python SDK's `messages.stream()` yields typed Pydantic event objects rather than raw byte chunks.",
+        "Incorrect. `max_tokens` is a required parameter on both streaming and non-streaming Messages API requests."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_002",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "Your customer-support pipeline receives the Messages API response below while generating a structured JSON summary. Downstream JSON parsing fails with `EOF while parsing an object`. What should the application inspect first and how should it recover?",
+      "artifact_md": "```json\n{\n  \"id\": \"msg_01XFDUDYJgAACzvnptvVoYEL\",\n  \"type\": \"message\",\n  \"role\": \"assistant\",\n  \"model\": \"claude-sonnet-4-6\",\n  \"content\": [\n    {\n      \"type\": \"text\",\n      \"text\": \"{\\\"ticket_id\\\": \\\"T-4921\\\", \\\"summary\\\": \\\"Customer reported intermittent TLS handshakes after rotating\"\n    }\n  ],\n  \"stop_reason\": \"max_tokens\",\n  \"stop_sequence\": null,\n  \"usage\": {\n    \"input_tokens\": 412,\n    \"output_tokens\": 128\n  }\n}\n```",
+      "options": [
+        "Retry the identical request unchanged because `stop_reason: \"max_tokens\"` indicates a transient server truncation.",
+        "Detect `stop_reason == \"max_tokens\"`, then either increase `max_tokens` for a retry or continue generation by appending the partial assistant output and prompting continuation (while avoiding silent acceptance of truncated JSON).",
+        "Switch the `role` field in the request to `\"system\"` so the output is exempt from the `max_tokens` ceiling.",
+        "Set `stop_sequences: [\"}\"]` so the model automatically compresses its summary to fit within 128 tokens."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. `stop_reason: \"max_tokens\"` is deterministic truncation caused by reaching the requested `max_tokens` limit (128 tokens here), not a transient server error.",
+        "Correct. Checking `stop_reason == \"max_tokens\"` immediately reveals why the JSON was cut off mid-string. The app should never pass truncated output to a strict parser; instead it should re-run with a higher `max_tokens` budget or explicitly handle continuation.",
+        "Incorrect. System prompts are passed via the top-level `system` parameter and never exempt assistant output from `max_tokens`.",
+        "Incorrect. Adding `\"}\"` as a stop sequence halts generation as soon as a closing brace appears—which would exclude the brace itself and fail on nested JSON objects without shortening the model's prose."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_003",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A chat service maintains conversation state in PostgreSQL and replays it to the Messages API on every turn. After a user double-clicks the Send button, the API starts returning HTTP 400 errors. Review the payload below. Why does the API accept or reject this request, and what is the cleanest fix?",
+      "artifact_md": "```json\n{\n  \"model\": \"claude-sonnet-4-6\",\n  \"max_tokens\": 512,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are a billing assistant.\"},\n    {\"role\": \"user\", \"content\": \"What is my current plan?\"},\n    {\"role\": \"user\", \"content\": \"What is my current plan?\"}\n  ]\n}\n```",
+      "options": [
+        "Consecutive `user` messages always trigger HTTP 400 in the Messages API; only the duplicate user message needs removal.",
+        "The request fails because `max_tokens` is below the 1024 minimum required for multi-turn conversations.",
+        "The `\"role\": \"system\"` entry inside `messages` is invalid because system instructions must be passed in the top-level `system` parameter (and deduplicating accidental double-sends prevents redundant consecutive user turns).",
+        "The Messages API requires a `conversation_id` header whenever `messages` has more than two entries."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. The Messages API actually combines consecutive same-role messages (e.g., two `user` messages) rather than failing solely because of them; the hard schema violation here is `role: \"system\"` inside `messages`.",
+        "Incorrect. `max_tokens` can be any positive integer up to the model's output limit; 512 is completely valid.",
+        "Correct. Unlike some other LLM APIs, Anthropic's Messages API only allows `\"user\"` and `\"assistant\"` roles inside `messages`; system instructions must go in the top-level `system` field. Deduplicating double-submitted user turns also keeps history clean.",
+        "Incorrect. The Messages API is stateless and does not accept or require a `conversation_id` header."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_004",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A streaming analytics collector tracks exact input and output token usage for billing reconciliation by parsing raw SSE events from `/v1/messages`. Inspect the SSE sequence below. Where must the collector read `input_tokens` and the final `output_tokens`?",
+      "artifact_md": "```text\nevent: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01A\",\"role\":\"assistant\",\"content\":[],\"usage\":{\"input_tokens\":1420,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hello\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":87}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n```",
+      "options": [
+        "Read both `input_tokens` and final `output_tokens` from `message_stop`.",
+        "Sum `output_tokens` across every `content_block_delta` event and read `input_tokens` from `message_delta`.",
+        "Read `input_tokens` from `content_block_start` and add `message_start.message.usage.output_tokens` plus `message_delta.usage.output_tokens`.",
+        "Read `input_tokens` (and any cache token counts) from `message_start.message.usage`, and take the final cumulative `output_tokens` from `message_delta.usage` (replacing, not adding to, the initial value in `message_start`)."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. `message_stop` carries only `{\"type\": \"message_stop\"}` with no usage payload.",
+        "Incorrect. `content_block_delta` events do not include per-chunk token counts, and `message_delta.usage` reports cumulative output tokens rather than input tokens.",
+        "Incorrect. `content_block_start` has no usage object, and `message_delta.usage.output_tokens` is cumulative across the message, so adding `message_start`'s initial `output_tokens` would double-count.",
+        "Correct. In Anthropic's SSE protocol, `message_start.message.usage` provides input (and cache creation/read) token counts, while `message_delta.usage.output_tokens` gives the cumulative total output tokens generated for the message."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_005",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "An engineering team integrates a streaming Messages API client that also invokes server-side and client-side tools. Which TWO statements accurately describe `stop_reason` handling in their orchestration loop? Select 2.",
+      "artifact_md": "```typescript\nconst msg = await stream.finalMessage();\nswitch (msg.stop_reason) {\n  case \"end_turn\":\n    return extractText(msg.content);\n  case \"tool_use\":\n    return await executeClientToolsAndContinue(msg);\n  // What else must be handled?\n}\n```",
+      "options": [
+        "When `stop_reason` is `\"pause_turn\"`, the server paused a long-running turn (for example, during server-side tool execution) and the client should send the assistant response back as-is in a follow-up request to let Claude continue.",
+        "When `stop_reason` is `\"stop_sequence\"`, the matched stop sequence string is always appended to the end of the final text block and must be stripped manually.",
+        "When `stop_reason` is `\"tool_use\"`, the assistant message may only contain a single `tool_use` content block; parallel tool calls use `stop_reason: \"multi_tool\"`.",
+        "When `stop_reason` is `\"refusal\"`, the model declined the request for safety/policy reasons and the application should handle it gracefully rather than retrying in a blind loop.",
+        "When `stop_reason` is `\"max_tokens\"`, the SDK automatically issues a second API call and concatenates the continuation before resolving `finalMessage()`."
+      ],
+      "correct_indices": [
+        0,
+        3
+      ],
+      "rationales": [
+        "Correct. `pause_turn` indicates the API paused an extended turn (such as server-side tool loops) and expects the caller to pass the assistant's returned content back to continue processing.",
+        "Incorrect. The matched stop sequence is excluded from the returned text and reported separately in the `stop_sequence` response field.",
+        "Incorrect. A single assistant message with `stop_reason: \"tool_use\"` can contain multiple `tool_use` blocks (parallel tool calls); there is no `\"multi_tool\"` stop reason.",
+        "Correct. `refusal` signals a safety refusal; blindly retrying the exact prompt wastes quota and creates poor UX, so callers should surface a controlled fallback.",
+        "Incorrect. The SDK does not silently auto-continue on `max_tokens`; the caller must detect it and decide whether to retry or continue."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_006",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A developer streams responses from `/v1/messages` behind an NGINX reverse proxy with a 30-second idle read timeout. During extended thinking or slow generation, the stream occasionally contains `event: ping` frames. How should the client's SSE parser treat `ping` events?",
+      "artifact_md": "```text\nevent: ping\ndata: {\"type\": \"ping\"}\n```",
+      "options": [
+        "Treat `ping` as a terminal heartbeat and close the HTTP connection immediately.",
+        "Reply to the server with a `pong` POST request on a secondary socket within 5 seconds.",
+        "Ignore `ping` events gracefully as keep-alive frames and continue reading the stream without raising an error.",
+        "Buffer all text deltas until a `ping` event arrives, because `ping` flushes each completed sentence."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Closing the connection on `ping` prematurely aborts an active generation.",
+        "Incorrect. SSE is unidirectional (server to client) over HTTP; clients never send `pong` messages back.",
+        "Correct. The Messages API periodically emits `ping` SSE events to keep connections alive through proxies and load balancers. Compliant parsers must safely ignore `ping` and any unknown future event types.",
+        "Incorrect. `ping` carries no semantic boundary or text flushing signal."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_007",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A developer uses assistant prefill to steer an older integration into emitting XML starting with `<answer>`, but requests fail intermittently with HTTP 400 `invalid_request_error: messages: final assistant content cannot end with trailing whitespace`. Inspect the request below and select the best fix.",
+      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-4-5\",\n    max_tokens=512,\n    messages=[\n        {\"role\": \"user\", \"content\": \"Classify the incident severity and explain briefly.\"},\n        {\"role\": \"assistant\", \"content\": \"<answer>\\n  \"},\n    ],\n)\n```",
+      "options": [
+        "Strip trailing whitespace from the final assistant content (e.g., `\"<answer>\"`), or—better yet for modern models—replace assistant prefill with structured outputs / system instructions since prefill is strict about trailing whitespace and unsupported on newer thinking/Claude 4.6 models.",
+        "Append a second empty `user` message after the assistant message so the assistant turn is no longer final.",
+        "URL-encode the trailing spaces as `%20` inside the assistant content string.",
+        "Set `temperature=0` because trailing whitespace in assistant messages is only rejected when sampling is stochastic."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. Trailing whitespace in a final assistant message causes a 400 validation error in tokenization, and modern integrations should prefer structured outputs or clear instructions because assistant prefill has strict constraints and is deprecated/unsupported on newer models like Claude 4.6.",
+        "Incorrect. Adding an empty `user` message breaks the prefill semantics and still fails validation for empty content.",
+        "Incorrect. URL-encoding `%20` inserts literal `%20` characters into the model's prompt context, corrupting the XML output.",
+        "Incorrect. The trailing whitespace validation error is independent of `temperature`."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_008",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A client renders streamed tool-call arguments in real time in a developer UI. During streaming, `input_json_delta` events arrive for content block index `1`. What happens if the UI runs `JSON.parse(event.delta.partial_json)` on each individual delta event?",
+      "artifact_md": "```json\n{\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_01D\",\"name\":\"query_orders\",\"input\":{}}}\n{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"customer_\"}}\n{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"id\\\": \\\"C-882\\\"}\"}}\n{\"type\":\"content_block_stop\",\"index\":1}\n```",
+      "options": [
+        "Each `partial_json` chunk is guaranteed to be a complete, valid JSON object representing a single key-value pair.",
+        "`JSON.parse` will fail on intermediate chunks because `partial_json` delivers arbitrary raw string fragments that must be concatenated in order per block index and parsed once `content_block_stop` arrives (or via a streaming/partial JSON parser).",
+        "The SDK splits `input_json_delta` events by top-level field so the UI should merge them with `Object.assign`.",
+        "Tool arguments are already populated inside `content_block_start.content_block.input`, making `input_json_delta` redundant."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. `partial_json` splits the JSON string across arbitrary token boundaries (like `{\"customer_` and `id\": \"C-882\"}`), not complete JSON objects.",
+        "Correct. Clients must accumulate `partial_json` strings keyed by content block `index`, then parse the complete JSON string on `content_block_stop` (or use a partial JSON parser for live preview).",
+        "Incorrect. Because individual chunks are not valid JSON objects, `Object.assign` cannot be applied to them.",
+        "Incorrect. In streaming responses, `content_block_start` initializes `input: {}` as an empty placeholder; the actual JSON arrives via `input_json_delta` events."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_009",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A stateless microservice wraps the Messages API for a multi-turn troubleshooting assistant. On turn 2, the model forgets everything discussed on turn 1 even though both calls reuse the same `Anthropic()` client instance. Why is this happening?",
+      "artifact_md": "```python\nclient = Anthropic()\n\ndef ask(user_text: str) -> str:\n    resp = client.messages.create(\n        model=\"claude-sonnet-4-6\",\n        max_tokens=512,\n        messages=[{\"role\": \"user\", \"content\": user_text}],\n    )\n    return resp.content[0].text\n```",
+      "options": [
+        "The `Anthropic` client drops session cookies unless `persist_session=True` is passed to the constructor.",
+        "Each call uses `messages.create()` instead of `messages.continue()`, which is required for multi-turn state.",
+        "The Messages API is stateless: the application must store prior user and assistant messages and resend the full relevant conversation array on every turn.",
+        "Turn 1's memory is cleared because `max_tokens=512` is too small to retain conversation history."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. The Messages API does not maintain server-side conversation sessions tied to an SDK client instance.",
+        "Incorrect. There is no `messages.continue()` endpoint in the Messages API.",
+        "Correct. The Messages API is completely stateless. To maintain multi-turn context, the caller must accumulate alternating `user` and `assistant` turns and pass them in `messages` on each subsequent call.",
+        "Incorrect. `max_tokens` limits only the assistant's output tokens for the current turn, not server-side state retention."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_010",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An engineer adds `stop_sequences=[\"\\n\\nHuman:\", \"END_REPORT\"]` to a Messages API call and wants to know which delimiter halted generation so downstream logic can branch accordingly. How should the application determine this?",
+      "artifact_md": "```python\nresp = client.messages.create(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=1024,\n    stop_sequences=[\"\\n\\nHuman:\", \"END_REPORT\"],\n    messages=[{\"role\": \"user\", \"content\": \"Generate the compliance summary.\"}],\n)\n```",
+      "options": [
+        "Inspect the last characters of `resp.content[0].text`, since the matched stop sequence is appended to the text block.",
+        "Parse `resp.usage.stop_trigger`, which lists the index of the matched stop sequence.",
+        "Check whether `resp.stop_reason == \"end_turn\"` and compare `len(resp.content)` against `len(stop_sequences)`.",
+        "Verify `resp.stop_reason == \"stop_sequence\"` and read `resp.stop_sequence`, which contains the exact matching sequence string (or `None` if another stop reason occurred)."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. Matched stop sequences are NOT included in the generated text content.",
+        "Incorrect. `resp.usage` contains token counts, not a `stop_trigger` field.",
+        "Incorrect. A stop sequence match produces `stop_reason == \"stop_sequence\"`, not `\"end_turn\"`, and `len(resp.content)` is unrelated to `stop_sequences`.",
+        "Correct. When generation halts due to a custom stop sequence, `resp.stop_reason` is `\"stop_sequence\"` and `resp.stop_sequence` holds the exact string that triggered the stop."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_011",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "An assistant message in a multi-turn conversation includes both a `thinking` block (from extended thinking) and a `tool_use` block. When sending the next turn with the `tool_result`, the developer strips the `thinking` block to save input tokens, and the API rejects the request. Why?",
+      "artifact_md": "```python\n# Developer's buggy history builder\nassistant_blocks = [b for b in response.content if b.type != \"thinking\"]\nmessages.append({\"role\": \"assistant\", \"content\": assistant_blocks})\nmessages.append({\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": tool_id, \"content\": result}]})\n```",
+      "options": [
+        "When extended thinking is enabled during a tool-use loop, unmodified `thinking` (and `redacted_thinking`) blocks with their `signature` from the assistant turn must be preserved verbatim until the assistant produces a final non-tool response.",
+        "`thinking` blocks must be converted into `role: \"system\"` messages before submitting a `tool_result`.",
+        "`tool_result` blocks must be placed inside the same `assistant` message as the `thinking` block.",
+        "Extended thinking cannot be combined with client-side tools on the Messages API."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. During a tool-use continuation with extended thinking enabled, the API requires passing the assistant's `thinking` / `redacted_thinking` blocks (including cryptographic `signature`) unmodified back in the conversation history so reasoning continuity is preserved and verified.",
+        "Incorrect. System messages cannot appear in `messages` and cannot hold thinking blocks.",
+        "Incorrect. `tool_result` blocks always belong in the subsequent `user` message, never inside the `assistant` message.",
+        "Incorrect. Extended thinking works natively with tool use when thinking blocks are preserved across tool turns."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_012",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "A product team is deciding whether to stream responses (`stream=True`) for a document-drafting endpoint that frequently outputs 12,000+ tokens with extended thinking enabled. Which TWO engineering benefits specifically motivate using streaming here? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "Streaming grants a 25% discount on output token pricing compared to non-streaming Messages API calls.",
+        "Streaming reduces time-to-first-token (TTFT) perceived by the user by delivering incremental output immediately instead of blocking until completion.",
+        "Streaming increases the maximum context window size of the model by 2x.",
+        "Streaming guarantees that `stop_reason` will never be `max_tokens` because tokens are flushed dynamically.",
+        "Streaming avoids HTTP gateway/client read timeouts on long-running generations that exceed 10 minutes, which the Anthropic SDK explicitly recommends streaming for."
+      ],
+      "correct_indices": [
+        1,
+        4
+      ],
+      "rationales": [
+        "Incorrect. Streaming and non-streaming Messages API calls have identical token pricing; the 50% discount applies to the Message Batches API.",
+        "Correct. Streaming delivers incremental `text_delta` chunks as they are generated, dramatically improving perceived responsiveness (TTFT).",
+        "Incorrect. Streaming does not alter a model's context window size.",
+        "Incorrect. `max_tokens` is enforced identically in streaming and non-streaming modes.",
+        "Correct. Long generations (large `max_tokens` or heavy thinking) risk TCP/proxy/client timeouts on non-streaming requests; Anthropic SDKs enforce or strongly recommend streaming for long-running requests."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_013",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A developer builds a multimodal request sending an image and a question in a single user turn, but receives a 400 error complaining about `content` schema. Inspect the payload. What is wrong?",
+      "artifact_md": "```json\n{\n  \"model\": \"claude-sonnet-4-6\",\n  \"max_tokens\": 512,\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": {\n        \"image\": \"data:image/png;base64,iVBORw0KGgo...\",\n        \"text\": \"Extract all invoice line items.\"\n      }\n    }\n  ]\n}\n```",
+      "options": [
+        "Multimodal inputs must be passed in the top-level `attachments` array rather than inside `messages`.",
+        "Images must be sent as `role: \"assistant\"` messages before the `user` question.",
+        "When combining modalities, `content` must be a list of typed content blocks (e.g., `{\"type\": \"image\", \"source\": {\"type\": \"base64\", \"media_type\": \"image/png\", \"data\": \"...\"}}` and `{\"type\": \"text\", \"text\": \"...\"}`), without a `data:` URI prefix in `data`.",
+        "PNG images are unsupported; only JPEG images are accepted in base64 image blocks."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. The Messages API has no top-level `attachments` field; multimodal inputs belong in `messages[].content`.",
+        "Incorrect. User-provided images belong in `role: \"user\"` messages.",
+        "Correct. `content` is either a plain string or an array of structured content block objects (`type: \"image\"` with `source.type`, `source.media_type`, raw base64 `source.data`, plus `type: \"text\"`).",
+        "Incorrect. `image/png`, `image/jpeg`, `image/gif`, and `image/webp` are all supported media types."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_014",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_and_streaming",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "Your streaming server parses raw SSE frames over HTTP and encounters an unexpected `event: error` mid-stream after an initial HTTP `200 OK` response. Which TWO statements correctly describe how this occurs and how the client must handle it? Select 2.",
+      "artifact_md": "```text\nHTTP/1.1 200 OK\ncontent-type: text/event-stream; charset=utf-8\n\nevent: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_01K\",\"role\":\"assistant\",\"content\":[],\"usage\":{\"input_tokens\":520,\"output_tokens\":1}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Analyzing...\"}}\n\nevent: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n```",
+      "options": [
+        "After an `event: error` frame, the server automatically resumes the same stream 2 seconds later on the same TCP connection.",
+        "An `event: error` frame with `overloaded_error` can only occur if the request payload violated JSON schema.",
+        "Checking only the initial HTTP status code (`200 OK`) is insufficient; streaming clients must explicitly handle `event: error` frames inside the SSE loop.",
+        "Clients should treat `event: error` identically to `message_stop` and commit the partial output as a completed assistant turn.",
+        "Because partial text (`\"Analyzing...\"`) was already emitted before the `overloaded_error`, the client must discard or explicitly mark the partial response as incomplete before deciding whether to retry cleanly."
+      ],
+      "correct_indices": [
+        2,
+        4
+      ],
+      "rationales": [
+        "Incorrect. An `event: error` terminates the stream; the server does not resume generation on the same connection.",
+        "Incorrect. Schema violations fail before streaming starts with HTTP 400; `overloaded_error` is a transient server capacity issue.",
+        "Correct. Once HTTP `200 OK` headers are flushed to begin SSE streaming, subsequent failures (like transient `overloaded_error`) are delivered in-band as `event: error` frames.",
+        "Incorrect. Treating an error frame as `message_stop` silently saves incomplete output as if the turn succeeded.",
+        "Correct. Committing truncated text from an aborted stream corrupts conversation state or downstream records; the client must invalidate/mark the incomplete output and retry cleanly with backoff."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_015",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A legal review app runs 25 independent extraction queries against the same 18 MB PDF contract for a single deal. Currently, each request base64-encodes the entire 18 MB PDF inline, causing slow uploads and high bandwidth costs. What is the recommended Anthropic API pattern to eliminate repeated uploads?",
+      "artifact_md": "```python\n# Current pattern repeated 25 times per contract:\nfor question in extraction_questions:\n    b64_pdf = base64.standard_b64encode(pdf_bytes).decode(\"ascii\")\n    client.messages.create(\n        model=\"claude-sonnet-4-6\",\n        max_tokens=1024,\n        messages=[{\n            \"role\": \"user\",\n            \"content\": [\n                {\"type\": \"document\", \"source\": {\"type\": \"base64\", \"media_type\": \"application/pdf\", \"data\": b64_pdf}},\n                {\"type\": \"text\", \"text\": question},\n            ],\n        }],\n    )\n```",
+      "options": [
+        "Upload the PDF once with the Files API to obtain a `file_id`, then reference `{\"type\": \"file\", \"file_id\": ...}` across all 25 Messages API calls (and optionally add prompt caching on the document block).",
+        "Split the base64 string into 25 separate `system` parameters so the SDK caches it locally.",
+        "Send the PDF only on the first request and omit it on requests 2–25 because the Messages API remembers previously uploaded base64 documents per API key.",
+        "Compress the PDF into a `.zip` archive and pass `media_type: \"application/zip\"` inline."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. The Files API lets you upload a file once and reference its `file_id` across multiple Messages API calls (including batches), eliminating repeated ~33% base64 inflation and upload latency.",
+        "Incorrect. `system` does not accept binary PDF document blocks, and splitting a base64 PDF breaks document parsing.",
+        "Incorrect. The Messages API is stateless and does not retain inline base64 documents across independent calls.",
+        "Incorrect. `application/zip` is not a valid inline document media type for PDF reading in the Messages API."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_016",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A data engineering team needs to classify 60,000 product reviews every night at 02:00 UTC and load the labels into a data warehouse by 07:00 UTC. Real-time latency is unnecessary, and budget is tight. Which API workflow is the best fit?",
+      "artifact_md": "| Workload Attribute | Requirement |\n|---|---|\n| Volume | 60,000 independent reviews / night |\n| Latency SLA | Complete within 5 hours (asynchronous) |\n| Streaming needed? | No |\n| Cost priority | Minimize token spend |",
+      "options": [
+        "Run 60,000 concurrent streaming `/v1/messages` calls from a serverless fan-out.",
+        "Submit the 60,000 requests via the Message Batches API (`/v1/messages/batches`) to receive a 50% cost discount with asynchronous processing (within the 24-hour SLA, typically much faster) and poll until `processing_status == \"ended\"`.",
+        "Concatenate all 60,000 reviews into a single `/v1/messages` prompt to avoid batch overhead.",
+        "Upload the reviews via the Files API and wait for the Files API to automatically classify them."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Massive real-time fan-out incurs full token pricing and will heavily hit rate limits (HTTP 429) without providing any needed latency benefit.",
+        "Correct. The Message Batches API is designed specifically for high-volume, latency-insensitive workloads: it provides a 50% cost discount, supports up to 100,000 requests (or 256 MB) per batch, and processes asynchronously.",
+        "Incorrect. 60,000 reviews will exceed context and output token limits and cause severe degradation in per-item accuracy.",
+        "Incorrect. The Files API only stores files for reference by other endpoints; it does not execute model inference on its own."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_017",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An engineer processes results from a completed Message Batch and pairs each JSONL result line with the original input array by index (`inputs[i]`). In QA testing, 40% of database rows end up linked to the wrong customer review. Inspect the code below. What caused the mismatch?",
+      "artifact_md": "```python\nresults = list(client.messages.batches.results(batch_id))\nfor idx, entry in enumerate(results):\n    review_id = original_reviews[idx][\"id\"]\n    if entry.result.type == \"succeeded\":\n        save_label(review_id, entry.result.message.content[0].text)\n```",
+      "options": [
+        "The Message Batches API drops every failed request from the JSONL file, shifting indices by one.",
+        "JSONL result files are encoded in UTF-16, causing Python's `enumerate` to skip lines.",
+        "Message Batch results are NOT guaranteed to be returned in the same order as submitted requests; callers must correlate each result using `entry.custom_id`.",
+        "Calling `list()` on `batches.results()` randomly shuffles the response entries."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Failed, canceled, and expired items are still included in the JSONL results with their respective `result.type`; the core issue is that result ordering is arbitrary.",
+        "Incorrect. Batch JSONL outputs are standard UTF-8.",
+        "Correct. The Message Batches API processes requests asynchronously and emits results in arbitrary order. Every request in a batch must carry a unique `custom_id`, and consumers must join results back using `entry.custom_id`.",
+        "Incorrect. Python's `list()` preserves iterator order; the server's output stream itself is not ordered by submission index."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_018",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A batch job of 5,000 items finishes with `processing_status: \"ended\"`. Your consumer code handles `succeeded` and `errored`, but crashes with an unhandled branch on some entries. What are ALL four possible `entry.result.type` outcomes a resilient Message Batch consumer must handle?",
+      "artifact_md": "```python\nfor entry in client.messages.batches.results(batch_id):\n    if entry.result.type == \"succeeded\":\n        handle_success(entry.custom_id, entry.result.message)\n    elif entry.result.type == \"errored\":\n        handle_error(entry.custom_id, entry.result.error)\n    else:\n        raise RuntimeError(f\"Unexpected type: {entry.result.type}\")\n```",
+      "options": [
+        "`succeeded`, `errored`, `retried`, and `throttled`",
+        "`succeeded`, `errored`, `queued`, and `timeout`",
+        "`succeeded`, `errored`, `skipped`, and `truncated`",
+        "`succeeded`, `errored`, `canceled`, and `expired`"
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. `retried` and `throttled` are not Message Batch result types; internal retries happen transparently during batch processing.",
+        "Incorrect. Once `processing_status == \"ended\"`, no items remain `queued`, and the terminal timeout state is named `expired`, not `timeout`.",
+        "Incorrect. `skipped` and `truncated` are not valid batch result types (token truncation is represented as `stop_reason: \"max_tokens\"` inside a `succeeded` result).",
+        "Correct. Every item in a completed Message Batch JSONL result has `result.type` equal to one of four values: `succeeded`, `errored`, `canceled` (if the batch was canceled before that item ran), or `expired` (if not completed within the 24-hour window)."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_019",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "An architect is evaluating when to use the Message Batches API versus real-time Messages API calls for two features in an enterprise SaaS platform. Which TWO statements accurately compare the two execution modes? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "Message Batches should NOT be used for interactive user-facing chat or synchronous webhook responses because batches have no real-time streaming and carry up to a 24-hour processing SLA.",
+        "Message Batches guarantee strict sub-60-second completion as long as the batch contains fewer than 1,000 requests.",
+        "Message Batches can be combined with Prompt Caching (`cache_control`) to further lower input token costs on repeated shared prefixes (best-effort cache hits across batch items).",
+        "Message Batches allow each request inside a batch to use `stream: true` for faster per-item delivery.",
+        "Message Batches are billed at the same rate as real-time calls unless the customer uses Haiku."
+      ],
+      "correct_indices": [
+        0,
+        2
+      ],
+      "rationales": [
+        "Correct. Because batches are asynchronous with a 24-hour window (no streaming or real-time latency SLA), interactive chat and synchronous request-response paths require the real-time Messages API.",
+        "Incorrect. While many batches finish well under an hour, the SLA is 24 hours with no sub-60-second guarantee.",
+        "Correct. Prompt caching works with the Message Batches API on a best-effort basis, allowing teams to stack cache discounts with the 50% batch discount when many batch items share a large static prefix.",
+        "Incorrect. `stream: true` is not supported inside Message Batch requests.",
+        "Incorrect. The 50% Message Batches discount applies across supported Claude models, not only Haiku."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_020",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A developer attempts to upload a 12 MB PDF using the Files API and immediately reference it in a Messages API call, but gets an HTTP 400 error stating the feature/block type is unrecognized. Review the snippet below. What is most likely missing?",
+      "artifact_md": "```python\nresp = client.messages.create(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=1024,\n    messages=[{\n        \"role\": \"user\",\n        \"content\": [\n            {\"type\": \"document\", \"source\": {\"type\": \"file\", \"file_id\": uploaded.id}},\n            {\"type\": \"text\", \"text\": \"Summarize section 4.\"},\n        ],\n    }],\n)\n```",
+      "options": [
+        "The Files API requires passing the `files-api` beta header (e.g., via `client.beta.messages.create(..., betas=[\"files-api-2025-04-14\"])`) when referencing `file_id` in Messages API calls.",
+        "The `file_id` must be base64-encoded before placing it in `source.file_id`.",
+        "Files uploaded via the Files API can only be referenced by the Message Batches API, never by `messages.create()`.",
+        "`max_tokens` must be set higher than the file size in kilobytes."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. Using `source: {\"type\": \"file\", \"file_id\": ...}` requires enabling the Files API beta header (via `client.beta.messages.create(..., betas=[\"files-api-2025-04-14\"])` or the `anthropic-beta` HTTP header).",
+        "Incorrect. `file_id` is passed verbatim as an opaque string identifier (e.g., `file_011CNha...`).",
+        "Incorrect. `file_id` works in both real-time Messages API calls and Message Batches requests.",
+        "Incorrect. `max_tokens` governs assistant output length, not input file size."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_021",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A compliance pipeline uploads sensitive customer tax PDFs through the Files API, runs three analysis calls per document, and then finishes processing. A security auditor flags that uploaded documents remain accessible inside the workspace indefinitely. What lifecycle practice should the team implement?",
+      "artifact_md": "```python\nfile_obj = client.beta.files.upload(\n    file=(\"return_2026.pdf\", pdf_bytes, \"application/pdf\"),\n)\ntry:\n    run_three_analyses(file_obj.id)\nfinally:\n    # Cleanup step needed here\n    pass\n```",
+      "options": [
+        "Rely on automatic 5-minute TTL deletion because the Files API purges files immediately after the first Messages call.",
+        "Explicitly call `client.beta.files.delete(file_obj.id)` in the `finally` block (plus a periodic cleanup sweep for orphaned files) once processing is complete, since uploaded files persist in the workspace until deleted.",
+        "Overwrite the file with an empty byte string via `files.upload()` using the same filename, which replaces the prior file in place.",
+        "Pass `ephemeral=True` to `messages.create()` so the model deletes the backing file after inference."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Files uploaded to the Files API persist in your workspace until explicitly deleted; they are not auto-purged after 5 minutes or first read.",
+        "Correct. Calling `files.delete(file_id)` in a `finally` block (backed by a scheduled sweep for crashed workers) ensures sensitive files are promptly removed and workspace storage quotas are not exhausted.",
+        "Incorrect. Uploading another file with the same filename creates a new file with a new `file_id`; it does not overwrite or delete the original.",
+        "Incorrect. `messages.create()` has no `ephemeral` parameter that deletes Files API assets."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_022",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "Your batch ingestion pipeline submits 150,000 customer-support tickets in a single `client.messages.batches.create()` call and receives an HTTP 400 error. Review the batch submission code and choose the correct remediation.",
+      "artifact_md": "```python\nrequests = [\n    {\n        \"custom_id\": f\"ticket-{t.id}\",\n        \"params\": {\n            \"model\": \"claude-haiku-4-5\",\n            \"max_tokens\": 256,\n            \"messages\": [{\"role\": \"user\", \"content\": t.body}],\n        },\n    }\n    for t in tickets  # len(tickets) == 150_000\n]\nbatch = client.messages.batches.create(requests=requests)\n```",
+      "options": [
+        "Switch `model` to `claude-opus-4-6` because Haiku batches are capped at 10,000 requests.",
+        "Remove `custom_id` from each item to reduce the JSON payload size below the limit.",
+        "Chunk the submission into multiple batches so each batch respects both the 100,000-request cap and the 256 MB total payload size limit, ensuring `custom_id` values are unique within each batch.",
+        "Wrap all 150,000 items inside a single `params.messages` array so the batch contains only one request."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. The batch request limit is a Batches API limit (100,000 requests or 256 MB per batch), not a Haiku-specific cap.",
+        "Incorrect. `custom_id` is mandatory on every request in a Message Batch.",
+        "Correct. Each Message Batch is capped at 100,000 requests and 256 MB total size. Splitting 150,000 items into two (or more, if payload bytes require) batches cleanly satisfies both limits.",
+        "Incorrect. Combining 150,000 unrelated tickets into a single Messages call will blow past context limits and lose per-ticket structured outputs."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_023",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A batch job completed 35 days ago, and an analyst tries to re-download the results using the stored `batch_id` and `results_url` for an audit. The download fails with a 404/unavailable error. Why did this happen and how should the pipeline be designed?",
+      "artifact_md": "```json\n{\n  \"id\": \"msgbatch_01HkcTjaV5DCUjUsKCxzqqGN\",\n  \"processing_status\": \"ended\",\n  \"created_at\": \"2026-10-15T03:00:00Z\",\n  \"ended_at\": \"2026-10-15T03:42:11Z\",\n  \"expires_at\": \"2026-10-16T03:00:00Z\",\n  \"results_url\": \"https://api.anthropic.com/v1/messages/batches/msgbatch_01HkcTjaV5DCUjUsKCxzqqGN/results\"\n}\n```",
+      "options": [
+        "`results_url` is a one-time link that expires immediately after the first HTTP GET.",
+        "The batch expired before it finished because `ended_at` is earlier than `expires_at`.",
+        "Batch results are only retained for 24 hours after `ended_at`.",
+        "Message Batch results are only available for 29 days after batch creation, so pipelines must download and persist JSONL outputs to their own durable storage (e.g., S3/GCS/DB) promptly after completion."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. `results_url` can be fetched multiple times during its retention window; it is not single-use.",
+        "Incorrect. `ended_at` being earlier than `expires_at` means the batch completed well before the 24-hour processing expiration.",
+        "Incorrect. 24 hours is the processing window (`expires_at`), not the result retention period.",
+        "Correct. Anthropic retains Message Batch results for 29 days after creation. Any compliance or analytics workflow needing longer retention must archive the JSONL results in its own durable storage upon completion."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_024",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A backend job polls a submitted Message Batch to check whether results are ready. Inspect the polling loop below. What bug exists in the termination condition and polling strategy?",
+      "artifact_md": "```python\nwhile True:\n    batch = client.messages.batches.retrieve(batch_id)\n    if batch.request_counts.succeeded > 0:\n        break\n    time.sleep(0.2)\n```",
+      "options": [
+        "The loop exits as soon as a single item succeeds instead of waiting for `batch.processing_status == \"ended\"`, and polling every 200ms unnecessarily burns API rate limits on an asynchronous batch job.",
+        "The loop should check `batch.results_url == \"\"` instead of `request_counts`.",
+        "`batches.retrieve()` automatically blocks until the batch completes, so the `while` loop is unreachable.",
+        "Checking `batch.request_counts.succeeded` requires passing `include_counts=True` to `retrieve()`."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. `results_url` is only populated once `processing_status == \"ended\"` (and all items could even be `errored` so `succeeded` might never become `> 0`). Polling should wait for `processing_status == \"ended\"` with a sensible interval (e.g., 30–60s or exponential backoff).",
+        "Incorrect. `results_url` is `None` until the batch ends, and the canonical status check is `batch.processing_status == \"ended\"`.",
+        "Incorrect. `batches.retrieve()` returns the current status snapshot immediately; it does not block.",
+        "Incorrect. `request_counts` is always returned by `batches.retrieve()` without extra flags."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_025",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A multi-step document workflow has three stages: (1) extract entities from 20,000 invoices, (2) enrich entities against an internal SQL database, and (3) generate a final audit memo for only the ~400 flagged invoices. The team wants to minimize cost while keeping total runtime under 3 hours. What architecture is best?",
+      "artifact_md": "| Stage | Item Count | Dependency |\n|---|---|---|\n| Stage 1: Entity Extraction | 20,000 | Independent per invoice |\n| Stage 2: SQL Risk Check | 20,000 | Deterministic DB query |\n| Stage 3: Audit Memo | ~400 flagged | Depends on Stage 2 output |",
+      "options": [
+        "Run Stage 1 and Stage 3 synchronously in a single real-time agentic tool loop per invoice for all 20,000 invoices.",
+        "Run Stage 1 as a Message Batch (50% discount on 20,000 calls), execute Stage 2 deterministically in SQL, then run Stage 3 either as a second small Message Batch (if latency permits) or bounded real-time calls for the 400 flagged items.",
+        "Submit Stage 1 and Stage 3 together in the same Message Batch by putting Stage 3 after Stage 1 in the `requests` array.",
+        "Upload the SQL database via the Files API so Claude can perform Stages 1–3 in a single batch item."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Running 20,000 real-time agent loops pays full price for all 20,000 items and introduces unnecessary agent overhead for a fixed pipeline.",
+        "Correct. Decoupling the high-volume Stage 1 into a Message Batch captures the 50% discount where 98% of token volume lives, Stage 2 stays fast and free in SQL, and Stage 3 handles only the 400 flagged cases.",
+        "Incorrect. Requests within a single Message Batch are completely independent and cannot read outputs from earlier requests in the same batch.",
+        "Incorrect. You cannot execute live SQL queries by uploading a database to the Files API or run 20,000 items inside a single batch request."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_026",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "An engineering team cancels an in-progress Message Batch of 10,000 items after discovering a prompt typo 3 minutes after submission. Immediately after calling `client.messages.batches.cancel(batch_id)`, they check `processing_status` and see `\"canceling\"`. What happens to billing and items during and after cancellation?",
+      "artifact_md": "```python\nbatch = client.messages.batches.cancel(batch_id)\nprint(batch.processing_status)  # \"canceling\"\n```",
+      "options": [
+        "Cancellation immediately deletes the batch record and refunds 100% of tokens already processed.",
+        "Cancellation is synchronous; seeing `\"canceling\"` means the cancel call failed and must be retried until it returns `\"ended\"`.",
+        "Cancellation is asynchronous: items already processed or in-flight may still finish as `succeeded` (and are billed at batch rates), remaining unstarted items transition to `canceled` (not billed), and `processing_status` eventually becomes `\"ended\"`.",
+        "Canceling a batch automatically converts all unprocessed requests into real-time Messages API calls."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Already-processed items remain in the results and are billed; the batch record is not deleted.",
+        "Incorrect. `\"canceling\"` is the normal transitional state after a successful cancel request; callers should poll until `processing_status == \"ended\"`.",
+        "Correct. Batch cancellation begins asynchronously. Requests already completed or in flight may succeed and incur normal batch charges, while unstarted requests finish with `result.type == \"canceled\"` at no charge once the batch reaches `\"ended\"`.",
+        "Incorrect. Canceled batch items are never converted into real-time API calls."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_027",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "A developer submits a Message Batch where 3% of items fail with `result.type == \"errored\"` and `error.type == \"invalid_request_error\"` (due to empty user prompts), while 97% succeed. Which TWO statements are true about how the Message Batches API handles these per-item errors? Select 2.",
+      "artifact_md": "```json\n{\n  \"custom_id\": \"doc-0412\",\n  \"result\": {\n    \"type\": \"errored\",\n    \"error\": {\n      \"type\": \"error\",\n      \"error\": {\n        \"type\": \"invalid_request_error\",\n        \"message\": \"messages.0.content: text content blocks must be non-empty\"\n      }\n    }\n  }\n}\n```",
+      "options": [
+        "The entire batch fails atomically and rolls back all 97% of succeeded items.",
+        "The 97% valid items still complete normally as `succeeded`, because per-item errors do not abort the rest of the batch.",
+        "Errored requests that failed validation are billed at 100% of real-time token pricing as a penalty.",
+        "Your pipeline can filter `errored` entries by `custom_id`, fix the bad inputs (or skip empty records), and resubmit only the affected items in a new batch.",
+        "You can mutate the failed item in place with `batches.update(batch_id, custom_id)` and re-run it inside the same batch."
+      ],
+      "correct_indices": [
+        1,
+        3
+      ],
+      "rationales": [
+        "Incorrect. Batch processing is isolated per item; individual `errored` requests do not roll back or fail other items in the batch.",
+        "Correct. Valid items in the batch complete independently and appear as `succeeded` in the JSONL results.",
+        "Incorrect. Requests that fail with validation errors and do not generate tokens are not charged a penalty.",
+        "Correct. Because every result carries its `custom_id` and structured error payload, teams can isolate failed items, repair input defects, and submit a targeted recovery batch.",
+        "Incorrect. Message Batches are immutable once submitted; there is no in-place `batches.update()` operation."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_028",
+      "domain": "applications_and_integration",
+      "skill": "files_and_batch_workflows",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A batch pipeline generates `custom_id` values using raw customer email addresses (e.g., `alice+billing@example.com`), and the batch creation request immediately fails with HTTP 400 `invalid_request_error`. Why did submission fail and what is the proper fix?",
+      "artifact_md": "```json\n{\n  \"requests\": [\n    {\n      \"custom_id\": \"alice+billing@example.com\",\n      \"params\": {\n        \"model\": \"claude-sonnet-4-6\",\n        \"max_tokens\": 256,\n        \"messages\": [{\"role\": \"user\", \"content\": \"Draft renewal notice.\"}]\n      }\n    }\n  ]\n}\n```",
+      "options": [
+        "Batch `custom_id` values cannot be strings; they must be sequential integers starting at 0.",
+        "Batch `custom_id` values must be globally unique across all batches ever created in the organization.",
+        "Each batch can only contain one request per email domain.",
+        "`custom_id` must match the strict allowed pattern (`^[a-zA-Z0-9_-]{1,64}$`) and be unique within the batch; characters like `+`, `@`, and `.` are rejected, so use an opaque alphanumeric/UUID key mapped in your own database (which also avoids leaking PII into batch metadata)."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. `custom_id` is a string field, not an integer.",
+        "Incorrect. `custom_id` only needs to be unique within a single batch, not globally across all historical batches.",
+        "Incorrect. There is no per-email-domain restriction; the issue is invalid characters in `custom_id`.",
+        "Correct. `custom_id` must be 1–64 characters matching `^[a-zA-Z0-9_-]{1,64}$` and unique within the batch. Using an internal opaque ID (e.g., `req_9f2a...`) satisfies validation and keeps PII out of metadata logs."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_029",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A production service calls `/v1/messages` and logs the HTTP error response below. How should the retry middleware classify and respond to this status code?",
+      "artifact_md": "```http\nHTTP/1.1 429 Too Many Requests\nretry-after: 14\nanthropic-ratelimit-input-tokens-limit: 80000\nanthropic-ratelimit-input-tokens-remaining: 0\nanthropic-ratelimit-input-tokens-reset: 2026-12-10T18:22:14Z\nrequest-id: req_011CZ7k9P2mN\n\n{\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"Number of input tokens has exceeded your rate limit.\"}}\n```",
+      "options": [
+        "Treat HTTP 429 as retryable, honor the `retry-after: 14` seconds delay (plus small jitter) before retrying, and log `request-id` plus rate-limit headers for capacity tuning.",
+        "Fail permanently without retrying because any 4xx status code indicates a malformed request payload.",
+        "Retry immediately in a tight `while` loop with zero sleep so the request grabs the next available token slot first.",
+        "Reduce `max_tokens` to 1 and retry immediately because `input-tokens-remaining: 0` is caused by `max_tokens`."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. HTTP 429 (`rate_limit_error`) is a transient throttling condition. Respecting `retry-after` (with slight jitter) prevents hammering the endpoint and allows the token bucket to replenish.",
+        "Incorrect. While most 4xx errors (400, 401, 403, 404, 413) are non-retryable client errors, 429 (and 408/409 in HTTP generally) is specifically retryable after backing off.",
+        "Incorrect. Immediate zero-delay retries amplify traffic storms and keep resetting/exhausting request-per-minute limits.",
+        "Incorrect. The exhausted bucket here is `input-tokens-remaining`, which is driven by input prompt size (though shortening `max_tokens` helps when *output* tokens are the bottleneck, you still must wait for the reset)."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_030",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "During a traffic spike, your service receives HTTP `529` with `error.type: \"overloaded_error\"`. A junior engineer proposes removing retries for 529 because \"529 isn't a standard 503.\" What is the correct assessment?",
+      "artifact_md": "```json\n{\n  \"type\": \"error\",\n  \"error\": {\n    \"type\": \"overloaded_error\",\n    \"message\": \"Overloaded\"\n  }\n}\n```",
+      "options": [
+        "HTTP 529 indicates your organization's API key has been permanently revoked due to billing issues.",
+        "HTTP 529 (`overloaded_error`) is Anthropic's transient API capacity overload status; clients should retry it with exponential backoff and jitter (capped at a reasonable max attempt/deadline) and optionally fall back or shed non-critical load.",
+        "HTTP 529 means the prompt exceeded the model's context window and must be truncated before retrying.",
+        "HTTP 529 only occurs on the Message Batches API and can never happen on `/v1/messages`."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Authentication/billing failures return HTTP 401 (`authentication_error`), 403 (`permission_error`), or 400 (`invalid_request_error` for credit balance).",
+        "Correct. Anthropic specifically uses HTTP 529 (`overloaded_error`) to indicate temporary high load on the API. It is transient and should be retried using capped exponential backoff with jitter.",
+        "Incorrect. Context length overflow returns HTTP 400 (`invalid_request_error`).",
+        "Incorrect. HTTP 529 occurs directly on synchronous and streaming `/v1/messages` calls (and can also appear as a mid-stream SSE `error` event)."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_031",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "Review the custom retry wrapper below. During an incident where a bad deploy starts sending an invalid model name, API latency explodes and error logs flood Datadog. Why?",
+      "artifact_md": "```python\ndef call_claude_with_retries(payload, max_attempts=6):\n    for attempt in range(max_attempts):\n        try:\n            return client.messages.create(**payload)\n        except anthropic.APIError as exc:\n            if attempt == max_attempts - 1:\n                raise\n            time.sleep(2 ** attempt)\n```",
+      "options": [
+        "`2 ** attempt` sleeps in milliseconds instead of seconds, causing an instant retry flood.",
+        "`anthropic.APIError` does not catch HTTP 500 or 529 errors.",
+        "Catching broad `anthropic.APIError` blindly retries non-retryable 4xx client errors (like 400 `invalid_request_error`, 401, 403, 404, 413) six times with up to ~63s of wasted wait, instead of retrying only transient errors (429, 500, 529, timeouts/connection errors) with jitter.",
+        "The Anthropic Python SDK never raises exceptions and returns error dictionaries instead."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Python's `time.sleep()` takes seconds, not milliseconds.",
+        "Incorrect. `APIStatusError` subclasses (including 500 and 529) inherit from `APIError`.",
+        "Correct. Deterministic 4xx client errors (like a bad model ID returning 404/400) will fail identically on every retry. Retrying them wastes latency, thread pools, and log volume; retry policies must restrict retries to transient failures (429, 500, 529, network timeouts) and add jitter.",
+        "Incorrect. The official Anthropic Python SDK raises typed exceptions (`BadRequestError`, `RateLimitError`, `InternalServerError`, etc.) for non-2xx responses."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_032",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A customer-billing workflow uses Claude to decide whether to issue a refund via a client-side `issue_refund(order_id, amount)` tool. On one request, the refund tool executes successfully, the app sends the `tool_result` back to Claude, and the HTTP request times out after 30s. The orchestrator restarts the entire workflow from turn 1, issuing a duplicate refund. What design prevents this?",
+      "artifact_md": "```python\ndef process_refund_ticket(ticket_id: str):\n    for attempt in range(3):\n        try:\n            # Runs full loop from scratch on any timeout\n            return run_agent_from_turn_1(ticket_id)\n        except anthropic.APITimeoutError:\n            continue\n```",
+      "options": [
+        "Disable retries on `APITimeoutError` completely so no workflow ever retries.",
+        "Set `temperature=0` so Claude will recognize that the refund already happened without calling the tool.",
+        "Switch from `messages.create()` to `messages.stream()` because streaming guarantees exactly-once execution of client-side tools.",
+        "Separate LLM retry scope from side-effecting tool execution: checkpoint conversation state after tool execution, retry only the timed-out Messages API call with the already-computed `tool_result`, and attach a deterministic idempotency key (e.g., `ticket_id`) to `issue_refund` so downstream billing rejects duplicate charges."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. Disabling retries on transient network timeouts degrades reliability without solving duplicate side effects if a user or queue retries the job.",
+        "Incorrect. `temperature=0` does not give a stateless LLM visibility into prior external side effects; restarting from turn 1 will repeat the same tool call even more reliably.",
+        "Incorrect. Streaming does not provide transactional exactly-once semantics for client-executed tools.",
+        "Correct. Durable checkpointing (retrying only the failed API step rather than re-running executed tools) combined with deterministic idempotency keys on mutating tools guarantees safe retries."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_033",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "Fifty worker pods simultaneously hit an HTTP 429 rate limit at `12:00:00Z`. Every pod uses deterministic exponential backoff (`sleep(2 ** attempt)`) with no randomness. At `12:00:01Z`, `12:00:03Z`, and `12:00:07Z`, all 50 pods retry in unison and fail again. What resilience mechanism directly fixes this synchronized retry storm?",
+      "artifact_md": "```python\n# Synchronized retry behavior across 50 workers:\nwait_seconds = min(base * (2 ** attempt), max_backoff)\ntime.sleep(wait_seconds)\n```",
+      "options": [
+        "Add randomized jitter (e.g., full jitter `random.uniform(0, wait_seconds)` or jitter added on top of `retry-after`) so worker retries spread out over time rather than colliding in lockstep.",
+        "Double the base multiplier from `2` to `4` without adding randomness.",
+        "Increase `max_attempts` from 5 to 20 so all 50 pods eventually get through.",
+        "Remove the `min(..., max_backoff)` cap so retries run indefinitely."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. Synchronized retries create a thundering herd. Adding randomized jitter (such as full or decorrelated jitter, while still respecting any `retry-after` floor) desynchronizes workers and smooths traffic.",
+        "Incorrect. Changing the deterministic base still causes all 50 pods to wake up at the exact same timestamp.",
+        "Incorrect. More synchronized attempts simply prolong the thundering herd and waste quota.",
+        "Incorrect. Removing the backoff cap causes unacceptable tail latencies without desynchronizing the first several retry waves."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_034",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A high-throughput RAG service sees HTTP 429 errors even though its request rate is well below `anthropic-ratelimit-requests-limit` and its prompt sizes are modest. Inspect the response headers from a successful call right before a 429. What is the true bottleneck and what is the most immediate fix?",
+      "artifact_md": "```http\nanthropic-ratelimit-requests-limit: 1000\nanthropic-ratelimit-requests-remaining: 942\nanthropic-ratelimit-input-tokens-limit: 400000\nanthropic-ratelimit-input-tokens-remaining: 315000\nanthropic-ratelimit-output-tokens-limit: 80000\nanthropic-ratelimit-output-tokens-remaining: 420\n```",
+      "options": [
+        "Requests per minute (RPM) is exhausted; the team must shard across multiple client instances.",
+        "Output tokens per minute (OTPM) is nearly exhausted (`420` remaining). Because the API reserves/estimates against `max_tokens` (and tracks actual output tokens), tightening unnecessarily high `max_tokens` values (e.g., from 8192 down to realistic output bounds) and curbing verbose outputs immediately relieves OTPM pressure.",
+        "Input tokens per minute (ITPM) is exhausted; the team must delete system prompt instructions.",
+        "The headers indicate a 413 payload error; the team must switch to the Files API."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. `requests-remaining` is 942 out of 1000—RPM has abundant headroom.",
+        "Correct. `output-tokens-remaining` is down to 420 out of 80,000. Setting realistic `max_tokens` bounds (rather than blindly setting huge defaults like 8192 for 200-token JSON responses) and keeping outputs concise directly reduces OTPM consumption and reservation pressure.",
+        "Incorrect. `input-tokens-remaining` is 315,000 out of 400,000—well within limits.",
+        "Incorrect. These headers report normal rate-limit bucket levels, not a 413 payload size error."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_035",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A service uploads large log files inline as text and occasionally receives HTTP `413` (`request_too_large`). How does HTTP `413` differ from an HTTP `400` context-window-exceeded error, and how should the application handle `413`?",
+      "artifact_md": "```json\n{\n  \"type\": \"error\",\n  \"error\": {\n    \"type\": \"request_too_large\",\n    \"message\": \"Request exceeds the maximum allowed number of bytes.\"\n  }\n}\n```",
+      "options": [
+        "HTTP 413 is a transient server load error that should be retried after 10 seconds.",
+        "HTTP 413 means `max_tokens` was set too high; lowering `max_tokens` resolves it.",
+        "HTTP 413 means the raw HTTP request body exceeded the API's maximum byte payload size (e.g., 32 MB for `/v1/messages`) before token counting; do NOT retry unchanged—instead chunk, compress/filter the input, or use the Files API where appropriate.",
+        "HTTP 413 only occurs when too many tools are defined in `tools`, regardless of byte size."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. HTTP 413 is a deterministic client error; retrying the same oversized request will always fail.",
+        "Incorrect. `max_tokens` is a tiny integer field and does not cause HTTP 413.",
+        "Correct. HTTP 413 (`request_too_large`) indicates the HTTP request payload exceeds the maximum byte limit (e.g., 32 MB on the standard Messages endpoint). The client must shrink/chunk the payload or offload large reusable documents rather than retrying as-is.",
+        "Incorrect. HTTP 413 is triggered by total HTTP request byte size, not solely tool count."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_036",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "An on-call engineer notices intermittent HTTP `500` (`api_error`) responses on a specific workflow and needs to escalate to Anthropic Support for investigation. Which response artifact is most valuable to capture and include in structured logs for every failed (and ideally every) API call?",
+      "artifact_md": "```python\ntry:\n    resp = client.messages.create(**params)\nexcept anthropic.APIStatusError as exc:\n    logger.error(\n        \"Anthropic API call failed\",\n        extra={\"status\": exc.status_code, \"request_id\": exc.request_id},\n    )\n```",
+      "options": [
+        "The full raw API key (`x-api-key`) so support can verify account ownership.",
+        "The client machine's local PID and Python interpreter version only.",
+        "A copy of the user's unredacted PII prompt text in plain-text log aggregators.",
+        "The `request-id` response header (exposed as `exc.request_id` / `resp._request_id`), along with HTTP status code, error type, model, and timestamp."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. API keys must NEVER be logged; doing so creates a critical credential leak.",
+        "Incorrect. Local PID/Python version cannot help Anthropic trace a server-side HTTP 500 error.",
+        "Incorrect. Logging unredacted PII violates data minimization and privacy requirements.",
+        "Correct. The `request-id` header uniquely identifies the request on Anthropic's servers, enabling support and engineering to diagnose 500/529 incidents without exposing sensitive secrets or user PII."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_037",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "A platform team is configuring the official Anthropic Python SDK (`Anthropic(...)`) for a latency-sensitive API gateway that has an upstream SLA of 25 seconds. Which TWO client configuration practices are sound? Select 2.",
+      "artifact_md": "```python\nclient = Anthropic(\n    max_retries=2,\n    timeout=15.0,\n)\n```",
+      "options": [
+        "Set `max_retries=10` inside the SDK AND wrap every call in a Tenacity decorator with 5 retries so errors are retried 50 times.",
+        "Set `timeout=None` so requests never fail on slow upstream connections.",
+        "Configure an explicit `timeout` and bounded `max_retries` aligned with the gateway's 25-second SLA, rather than layering a second custom retry loop on top of the SDK's built-in retries (which multiplies total attempts).",
+        "Understand that the official SDK already automatically retries connection errors, 408, 409, 429, and >=500 (including 529) responses with backoff and `retry-after` support.",
+        "Instantiate a brand-new `Anthropic()` client inside every single request handler so TCP/TLS connections are never pooled."
+      ],
+      "correct_indices": [
+        2,
+        3
+      ],
+      "rationales": [
+        "Incorrect. Nested retry loops cause exponential retry storms (up to 66 total calls) and blow past any 25-second SLA.",
+        "Incorrect. Disabling timeouts risks hanging worker threads indefinitely during network stalls.",
+        "Correct. Bounded timeouts and avoiding nested/duplicated retry loops prevent retry amplification (`(m+1)*(n+1)` attempts) and keep worst-case latency within the gateway's SLA.",
+        "Correct. The official Anthropic SDK includes built-in retry logic with exponential backoff and `retry-after` handling for transient errors (408, 409, 429, 5xx/529, and connection errors).",
+        "Incorrect. Reusing a shared `Anthropic` client preserves HTTP connection pooling and avoids repeated TLS handshake overhead."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_038",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A multi-tenant SaaS application shares a single Anthropic organization workspace across two workloads: (A) real-time interactive user chat and (B) a background document-indexing worker. Whenever Workload B bursts, Workload A suffers 429 `rate_limit_error` failures. What architectural combination best isolates Workload A?",
+      "artifact_md": "| Workload | Latency Requirement | Token Volume | Priority |\n|---|---|---|---|\n| A: Interactive Chat | < 3s TTFT | Moderate, bursty | P0 (User-facing) |\n| B: Background Indexing | Async (hours OK) | Very high | P2 (Batchable) |",
+      "options": [
+        "Move Workload B to the Message Batches API (separate batch rate limits and 50% cheaper) or throttle it via an application-level token-bucket / priority queue and workspace/key rate-limit isolation so background jobs cannot starve interactive traffic.",
+        "Set `max_retries=0` on Workload A so it fails faster during Workload B bursts.",
+        "Run Workload B with `stream=True` because streaming requests do not count toward workspace rate limits.",
+        "Increase Workload B's concurrency until it finishes faster, reducing the total window of overlap."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. Offloading background indexing to the Message Batches API (which has separate capacity and 50% discount) and/or enforcing client-side rate budgeting and separate workspace rate limits prevents low-priority batch work from exhausting real-time ITPM/OTPM/RPM quotas.",
+        "Incorrect. Removing retries on P0 interactive chat makes user-facing failures worse without curbing Workload B.",
+        "Incorrect. Streaming and non-streaming requests consume the exact same real-time rate-limit buckets.",
+        "Incorrect. Increasing Workload B's concurrency will starve Workload A even more severely."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_039",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A service receives HTTP `401` (`authentication_error`) on 100% of calls immediately after an automated secret rotation job runs. Meanwhile, another service in the same VPC receives HTTP `403` (`permission_error`) when calling a beta endpoint. How should your alerting and retry logic handle 401 and 403?",
+      "artifact_md": "```json\n// Service A (HTTP 401)\n{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"invalid x-api-key\"}}\n\n// Service B (HTTP 403)\n{\"type\":\"error\",\"error\":{\"type\":\"permission_error\",\"message\":\"Your API key does not have permission to use the specified resource.\"}}\n```",
+      "options": [
+        "Retry both 401 and 403 with exponential backoff for 5 minutes in case the key finishes propagating.",
+        "Fail fast without retrying (neither 401 nor 403 is transient API congestion), trigger a high-severity configuration/auth alert, and verify API key injection/rotation (401) or workspace/key permissions (403).",
+        "Automatically fall back to unauthenticated requests when a 401 occurs.",
+        "Switch models from Sonnet to Haiku on 403 because Haiku does not enforce workspace permissions."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Blindly retrying bad credentials or missing permissions wastes latency and masks an urgent deployment/config regression.",
+        "Correct. Both 401 (bad/missing API key) and 403 (valid key lacking permission for the requested resource/feature) are non-retryable configuration errors that should fail fast and alert operators immediately.",
+        "Incorrect. The Anthropic API never permits unauthenticated requests.",
+        "Incorrect. Workspace and API key permissions apply across models; switching models does not bypass 403."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_040",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "An engineer adds Prompt Caching (`cache_control: {\"type\": \"ephemeral\"}`) to a 40,000-token system prompt used across high-concurrency Claude Sonnet 4.6 calls. Surprisingly, even though total input tokens per minute appear to exceed the nominal `input-tokens-limit` of 400,000 ITPM, the service stops hitting 429s once the cache warms up. Why?",
+      "artifact_md": "```json\n\"usage\": {\n  \"input_tokens\": 320,\n  \"cache_creation_input_tokens\": 0,\n  \"cache_read_input_tokens\": 39850,\n  \"output_tokens\": 210\n}\n```",
+      "options": [
+        "Prompt caching disables all rate limits (RPM, ITPM, and OTPM) for the entire workspace.",
+        "Cached prompts are automatically routed to the Message Batches API.",
+        "On current Claude models, `cache_read_input_tokens` do not count toward the ITPM rate limit (only uncached `input_tokens` and `cache_creation_input_tokens` do), effectively multiplying achievable input throughput once prefixes are warm.",
+        "The API only counts `output_tokens` when `cache_control` is present."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. RPM, OTPM, and uncached/cache-write ITPM limits still apply.",
+        "Incorrect. Prompt caching operates directly on real-time Messages API calls (as well as optionally in batches).",
+        "Correct. For modern Claude models, cache-read tokens are excluded from ITPM rate-limit consumption, so warming a 40K-token cached prefix dramatically increases effective throughput per minute in addition to reducing cost and latency.",
+        "Incorrect. Uncached `input_tokens` and `cache_creation_input_tokens` still count against ITPM."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_041",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "Your team is building a circuit-breaker and graceful degradation layer around an AI-assisted search feature that enriches deterministic Elasticsearch results with a Claude-generated summary. When Anthropic returns sustained `529 overloaded_error` responses for 45 seconds, which TWO resilience behaviors are best practice? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "Open the circuit breaker temporarily so search requests return the deterministic Elasticsearch results immediately with a subtle 'Summary temporarily unavailable' notice instead of blocking every user behind doomed retries.",
+        "Block all Elasticsearch search results with HTTP 503 until Claude recovers so users never see partial UI.",
+        "Retry every queued user request in parallel the exact millisecond the cooldown expires.",
+        "Cache the `529 overloaded_error` response permanently for those search queries so they never call Claude again.",
+        "Probe recovery cautiously in a half-open state (allowing a small fraction of traffic through after a cooldown) before closing the circuit and resuming full AI enrichment."
+      ],
+      "correct_indices": [
+        0,
+        4
+      ],
+      "rationales": [
+        "Correct. Graceful degradation lets core deterministic functionality (search results) remain fast and available while the AI enrichment circuit is open, avoiding thread exhaustion and latency cascades.",
+        "Incorrect. Taking down core deterministic search because an optional AI summary failed turns a partial degradation into a total outage.",
+        "Incorrect. Releasing all queued traffic simultaneously on cooldown expiry triggers a thundering herd that can immediately re-trip rate limits or overload errors.",
+        "Incorrect. Permanently caching a transient 529 error would break AI summaries for those queries forever.",
+        "Correct. Half-open probing tests upstream health with limited traffic before sending full production volume back to a recovering API."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "app_042",
+      "domain": "applications_and_integration",
+      "skill": "api_error_handling_and_resilience",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "An asynchronous job worker pulls messages from SQS and calls the Messages API to generate weekly customer digests, then emails each digest via SendGrid. Occasionally, an SQS visibility timeout expires while Claude is still generating, causing a second worker to pick up the same message and email the customer twice. What is the most reliable fix?",
+      "artifact_md": "```python\ndef handle_sqs_job(job):\n    digest = generate_digest_with_claude(job[\"customer_id\"], job[\"week\"])\n    send_email(to=job[\"email\"], subject=\"Weekly Digest\", body=digest)\n```",
+      "options": [
+        "Switch Claude to `max_tokens=100` so generation always finishes before the SQS timeout.",
+        "Disable SQS redelivery (`maxReceiveCount=1`) so failed jobs are silently dropped.",
+        "Pass the SQS `MessageId` inside Claude's `system` prompt so Claude refuses to generate a second digest.",
+        "Set the SQS visibility timeout above the worst-case generation + retry duration (or heartbeat-extend it), AND enforce an idempotency record keyed by `(customer_id, week)` in your database before sending the email."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. Artificially truncating output to 100 tokens ruins digest quality and still doesn't prevent duplicate delivery under transient retries.",
+        "Incorrect. Dropping failed jobs causes silent data loss rather than reliable at-least-once processing.",
+        "Incorrect. Claude is stateless and cannot inspect whether another worker already sent an email for that `MessageId`.",
+        "Correct. Extending visibility timeout reduces unnecessary duplicate runs, and an application-level idempotency check keyed by `(customer_id, week)` guarantees at-most-once email delivery under at-least-once queue semantics."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    }
+  ]
+}

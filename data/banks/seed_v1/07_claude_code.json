@@ -1,0 +1,447 @@
+{
+  "name": "CCDV-F Seed Bank v1 - Domain 7: Claude Code",
+  "version": "1.1",
+  "description": "Seed practice questions for CCDV-F Version 1.1 Domain 7 (Claude Code): surfaces and configuration, permissions and headless CI modes, and skills/hooks automation.",
+  "questions": [
+    {
+      "id": "ccd_001",
+      "domain": "claude_code",
+      "skill": "claude_code_surfaces_and_config",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "An engineering team commits shared repository permissions and hooks in `.claude/settings.json`. One developer wants personal project-specific permission overrides and environment tweaks for this repository without modifying tracked Git files or affecting teammates. Where should the developer place these overrides?",
+      "artifact_md": "```text\nrepo/\n├── CLAUDE.md\n├── .claude/\n│   ├── settings.json          # committed to Git (team-shared)\n│   └── <personal override?>   # untracked / gitignored\n└── src/\n```",
+      "options": [
+        "Directly inside `.claude/settings.json` under a `localOverrides` key.",
+        "In `.claude/settings.local.json`, which is gitignored and overrides `.claude/settings.json` for that project.",
+        "In `~/.claude/CLAUDE.md`, which automatically parses JSON permission blocks.",
+        "In `package.json` under a `claudeCode` field so Git ignores it automatically."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. Modifying `.claude/settings.json` dirties a tracked team file, and Claude Code does not use a `localOverrides` schema key inside shared settings.",
+        "Correct. `.claude/settings.local.json` stores personal, project-specific settings that are kept out of version control and take precedence over shared `.claude/settings.json`.",
+        "Incorrect. `~/.claude/CLAUDE.md` holds user-wide Markdown instructions, not structured project-scoped JSON settings.",
+        "Incorrect. Claude Code does not read its settings from `package.json`, and `package.json` is tracked in Git."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_002",
+      "domain": "claude_code",
+      "skill": "claude_code_surfaces_and_config",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A workstation has four active Claude Code configuration layers shown below. During a session in this repository, Claude attempts to execute `curl https://api.internal.example/health`. What happens?",
+      "artifact_md": "```json\n// 1. Enterprise managed settings (IT-deployed)\n{ \"permissions\": { \"deny\": [\"Bash(curl:*)\"] } }\n\n// 2. .claude/settings.local.json\n{ \"permissions\": { \"allow\": [\"Bash(curl:*)\"] } }\n\n// 3. .claude/settings.json\n{ \"permissions\": { \"ask\": [\"Bash(curl:*)\"] } }\n\n// 4. ~/.claude/settings.json\n{ \"permissions\": { \"allow\": [\"Bash(curl:*)\"] } }\n```",
+      "options": [
+        "The command executes automatically because `.claude/settings.local.json` has the highest precedence for a local developer.",
+        "Claude Code prompts the developer for confirmation because `.claude/settings.json` specifies `ask`.",
+        "The command is blocked because enterprise managed settings have the highest precedence and `deny` rules cannot be overridden by local, project, or user settings.",
+        "Claude Code merges all four files and lets the user choose which layer to apply at runtime."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. Local project settings override shared project and user settings, but they never override enterprise managed settings.",
+        "Incorrect. Shared project `ask` rules sit below both managed and local settings and cannot downgrade a managed `deny`.",
+        "Correct. Settings precedence is managed > local project > shared project > user, and `deny` rules always take priority over `ask` and `allow`.",
+        "Incorrect. Claude Code resolves settings deterministically by precedence hierarchy without asking the user to pick a configuration file."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_003",
+      "domain": "claude_code",
+      "skill": "claude_code_surfaces_and_config",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A monorepo's root `CLAUDE.md` has grown to 650 lines covering React UI conventions, SQL migration safety rules, and Go concurrency guidelines. Developers notice unnecessary token overhead and reduced adherence when working on small frontend changes. What is the recommended way to modularize these instructions so SQL migration rules apply automatically only when relevant?",
+      "artifact_md": "```yaml\n# .claude/rules/sql-migrations.md\n---\npaths:\n  - \"db/migrations/**/*.sql\"\n  - \"services/**/migrations/*.sql\"\n---\n# SQL Migration Rules\n- Always add nullable columns before backfilling.\n- Never drop a column in the same release that removes application reads.\n```",
+      "options": [
+        "Move path-specific instructions into modular Markdown files under `.claude/rules/` with YAML `paths` frontmatter globs, keeping root `CLAUDE.md` concise and repository-wide.",
+        "Rename the root file to `.claude/settings.json` and put all Markdown guidelines inside a `rulesText` JSON array.",
+        "Delete `CLAUDE.md` completely and paste the SQL migration checklist manually at the start of every prompt.",
+        "Convert each guideline section into a `Notification` hook so it prints to stdout on every turn."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. `.claude/rules/*.md` supports YAML `paths` frontmatter so path-scoped rules load selectively when matching files are touched, keeping always-loaded root `CLAUDE.md` lean.",
+        "Incorrect. `settings.json` is for structured configuration (permissions, hooks, model, env), not prose coding guidelines.",
+        "Incorrect. Manual copy-pasting is error-prone and defeats automatic project-level instruction loading.",
+        "Incorrect. `Notification` hooks handle user-attention alerts, not contextual instruction loading."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_004",
+      "domain": "claude_code",
+      "skill": "claude_code_surfaces_and_config",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A staff engineer is away from their laptop and wants to kick off an asynchronous refactoring task on a GitHub repository from a browser, inspect the generated diff once completed, and open a pull request without having a local Git checkout or terminal available. Which Claude Code surface is best suited for this workflow?",
+      "artifact_md": null,
+      "options": [
+        "Claude Code CLI running locally in `plan` mode.",
+        "The VS Code IDE extension connected to a local workspace folder.",
+        "A local `PostToolUse` hook invoked via `settings.json`.",
+        "Claude Code on the web, which runs tasks asynchronously in a cloud-hosted environment connected to GitHub."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Incorrect. The local CLI requires a workstation terminal and local repository checkout.",
+        "Incorrect. IDE extensions (VS Code/JetBrains) operate inside a local or remote IDE workspace rather than a zero-setup cloud browser workflow.",
+        "Incorrect. `PostToolUse` hooks are local lifecycle automation triggers, not an interactive coding surface.",
+        "Correct. Claude Code on the web executes tasks asynchronously in a managed cloud sandbox connected to GitHub repositories and supports diff review and PR creation directly from the browser."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_005",
+      "domain": "claude_code",
+      "skill": "claude_code_surfaces_and_config",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "A developer launches Claude Code from the root of the repository shown below and asks it to modify `services/payments/refund.py`. Which TWO statements accurately describe how Claude Code loads and scopes these `CLAUDE.md` files? Select 2.",
+      "artifact_md": "```text\n~/.claude/CLAUDE.md\nrepo/\n├── CLAUDE.md\n├── CLAUDE.local.md\n└── services/\n    ├── payments/\n    │   ├── CLAUDE.md\n    │   └── refund.py\n    └── billing/\n        └── CLAUDE.md\n```",
+      "options": [
+        "Claude Code eagerly loads `services/billing/CLAUDE.md` at startup even if no files in `services/billing/` are read.",
+        "User-level `~/.claude/CLAUDE.md`, project root `CLAUDE.md`, and `CLAUDE.local.md` load at session startup, while nested `services/payments/CLAUDE.md` loads on demand when working in that subtree.",
+        "Whenever `CLAUDE.local.md` exists, Claude Code ignores the committed root `CLAUDE.md` entirely.",
+        "Subdirectory `CLAUDE.md` files override enterprise managed `settings.json` deny policies.",
+        "`CLAUDE.local.md` is intended for personal, gitignored project-specific instructions rather than team-wide standards."
+      ],
+      "correct_indices": [1, 4],
+      "rationales": [
+        "Incorrect. Nested child-directory `CLAUDE.md` files are loaded lazily when Claude reads or edits files inside those directories, avoiding irrelevant context bloat from sibling folders like `services/billing/`.",
+        "Correct. Startup memory combines user, root project, and local root `CLAUDE.md` files, and nested `CLAUDE.md` files load on demand when Claude accesses files in that subdirectory.",
+        "Incorrect. `CLAUDE.local.md` supplements root `CLAUDE.md`; it does not suppress or replace the shared project instructions.",
+        "Incorrect. Markdown instructions in `CLAUDE.md` are advisory context and can never override enterprise managed `settings.json` security policies.",
+        "Correct. `CLAUDE.local.md` holds personal repo-specific instructions (such as local test URLs or personal workflow notes) and is kept out of version control."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_006",
+      "domain": "claude_code",
+      "skill": "claude_code_surfaces_and_config",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A repository has no enterprise managed settings and the developer invokes `claude` without any CLI `--model` flag. Given the three configuration files below, which model is selected and why?",
+      "artifact_md": "```json\n// ~/.claude/settings.json (user scope)\n{ \"model\": \"sonnet\" }\n\n// repo/.claude/settings.json (shared project scope)\n{ \"model\": \"opus\" }\n\n// repo/.claude/settings.local.json (local project scope)\n{ \"model\": \"haiku\" }\n```",
+      "options": [
+        "`haiku`, because `.claude/settings.local.json` overrides shared `.claude/settings.json`, which overrides user `~/.claude/settings.json`.",
+        "`opus`, because shared project settings always take precedence over local project settings to ensure team consistency.",
+        "`sonnet`, because user settings in `$HOME` are evaluated last and overwrite project files.",
+        "Claude Code exits with a configuration conflict error whenever multiple settings files define `model`."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. Without managed settings or CLI flags, settings precedence from highest to lowest is `.claude/settings.local.json` > `.claude/settings.json` > `~/.claude/settings.json`, selecting `haiku`.",
+        "Incorrect. Local project settings intentionally override shared project settings for personal experimentation without editing tracked files.",
+        "Incorrect. User settings have the lowest precedence in the configuration hierarchy.",
+        "Incorrect. Layered overrides are a core design feature of Claude Code settings and do not cause conflict errors."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_007",
+      "domain": "claude_code",
+      "skill": "permissions_and_headless_modes",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A repository uses the `.claude/settings.json` permissions block below in `default` permission mode. During a task, Claude first runs `git diff main -- src/` and then tries to read `.env.production`. What happens for each action?",
+      "artifact_md": "```json\n{\n  \"permissions\": {\n    \"allow\": [\"Bash(git diff:*)\", \"Bash(pytest:*)\"],\n    \"ask\": [\"Bash(git push:*)\"],\n    \"deny\": [\"Read(.env*)\", \"Bash(rm -rf:*)\"]\n  }\n}\n```",
+      "options": [
+        "Both actions prompt the user for confirmation because `default` mode ignores `allow` and `deny` rules.",
+        "`git diff main -- src/` is denied because it includes arguments, while `.env.production` prompts for confirmation.",
+        "`git diff main -- src/` executes without prompting (matched by `allow`), while reading `.env.production` is blocked outright without prompting (matched by `deny`).",
+        "Both actions execute without prompting because `Read` tools are always auto-approved in `default` mode."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. In `default` mode, explicit `allow` rules bypass prompts and explicit `deny` rules block actions automatically; only unmatched actions prompt.",
+        "Incorrect. The wildcard pattern `Bash(git diff:*)` matches arguments after `git diff`, and `Read(.env*)` explicitly denies `.env.production`.",
+        "Correct. `Bash(git diff:*)` permits the diff command automatically, while `Read(.env*)` deterministically blocks reading `.env.production` without prompting.",
+        "Incorrect. Explicit `deny` rules restrict even read-only tools like `Read` on matching sensitive file globs."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_008",
+      "domain": "claude_code",
+      "skill": "permissions_and_headless_modes",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A GitHub Actions PR review step runs the command below and hangs until the 15-minute job timeout because Claude Code waits for interactive terminal input and outputs human-formatted ANSI text. Which command fixes this for deterministic headless CI execution?",
+      "artifact_md": "```bash\n# Current failing CI step\nclaude \"Review the staged git diff for security issues and summarize findings.\"\n```",
+      "options": [
+        "`claude --interactive=false \"Review the staged git diff\" > review.txt`",
+        "`claude -p \"Review the git diff for security issues\" --output-format json --allowedTools \"Read,Grep,Glob,Bash(git diff:*)\" --max-turns 8`",
+        "`claude --plan \"Review the git diff\" --watch`",
+        "`claude --accept-edits \"Review the git diff\" --no-limit`"
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. `--interactive=false` is not the Claude Code headless invocation pattern and neither constrains tools/turns nor produces structured JSON output.",
+        "Correct. `-p` (print/headless mode) runs non-interactively and exits on completion, `--output-format json` emits machine-parseable output, `--allowedTools` scopes access to read-only inspection tools, and `--max-turns` bounds execution.",
+        "Incorrect. `--watch` is not a headless CI output mode and does not constrain turn count or emit structured JSON.",
+        "Incorrect. Auto-accepting edits with no turn limit is inappropriate for a read-only CI review step."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_009",
+      "domain": "claude_code",
+      "skill": "permissions_and_headless_modes",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "Before refactoring a mission-critical payment ledger, a developer wants Claude Code to inspect files, trace callers, and propose a detailed step-by-step migration plan while ensuring it cannot edit any files or run mutating shell commands during analysis. Which permission mode should the developer select?",
+      "artifact_md": null,
+      "options": [
+        "`acceptEdits`",
+        "`bypassPermissions`",
+        "`default`",
+        "`plan`"
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Incorrect. `acceptEdits` automatically approves file edits, which is the opposite of read-only analysis.",
+        "Incorrect. Bypassing permissions allows unrestricted modifications without review.",
+        "Incorrect. `default` mode still allows Claude to propose and request edits during the turn rather than locking the workflow into read-only planning.",
+        "Correct. `plan` mode restricts Claude Code to read-only exploration and plan generation without modifying files or executing mutating actions until the user approves and exits plan mode."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_010",
+      "domain": "claude_code",
+      "skill": "permissions_and_headless_modes",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "Review the `.claude/settings.json` permission rules below. Which TWO statements accurately describe rule evaluation order and how `dontAsk` permission mode behaves? Select 2.",
+      "artifact_md": "```json\n{\n  \"permissions\": {\n    \"allow\": [\"Bash(git:*)\", \"Read\"],\n    \"ask\": [\"Bash(git push:*)\"],\n    \"deny\": [\"Bash(git push --force:*)\"]\n  }\n}\n```",
+      "options": [
+        "`git push --force origin main` is denied outright because `deny` rules always take precedence over `ask` and `allow` rules.",
+        "`git push --force origin main` runs automatically because `allow` appears first in the JSON object and `Bash(git:*)` matches it.",
+        "In `dontAsk` mode, any tool call not matched by `allow` is automatically approved without prompting.",
+        "In `dontAsk` mode, any tool call not matched by an explicit `allow` rule is automatically denied instead of waiting for interactive approval.",
+        "`git push origin feature-x` runs without prompting because `allow` overrides `ask`."
+      ],
+      "correct_indices": [0, 3],
+      "rationales": [
+        "Correct. Claude Code evaluates rules strictly in `deny` > `ask` > `allow` priority regardless of key ordering, so `git push --force` is blocked.",
+        "Incorrect. JSON key order does not dictate permission precedence; `deny` always beats `allow`.",
+        "Incorrect. `dontAsk` is fail-closed for non-allowed actions; auto-approving everything would be `bypassPermissions`, not `dontAsk`.",
+        "Correct. In `dontAsk` mode, only explicitly allowed tools can run, and anything that would normally prompt is automatically denied.",
+        "Incorrect. Because `ask` takes precedence over `allow`, `git push origin feature-x` triggers an approval prompt (or is denied in `dontAsk` mode)."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_011",
+      "domain": "claude_code",
+      "skill": "permissions_and_headless_modes",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A DevOps engineer adds the snippet below to a shared self-hosted Jenkins build agent that has outbound internet access and ambient AWS production deployment credentials in its environment. Why is this configuration high-risk, and what is the recommended replacement?",
+      "artifact_md": "```bash\n# Running on a shared self-hosted Jenkins agent with AWS_ACCESS_KEY_ID set\nclaude -p \"Fix failing unit tests in PR #$PR_NUMBER\" \\\n  --dangerously-skip-permissions\n```",
+      "options": [
+        "`--dangerously-skip-permissions` disables all permission safeguards and is only appropriate in isolated, ephemeral containers without network or production credentials; replace it with scoped `--allowedTools` / `deny` rules inside a credential-isolated sandbox.",
+        "`--dangerously-skip-permissions` fails whenever `-p` is used, so the script simply needs to remove `-p`.",
+        "The flag is safe on self-hosted runners as long as `PR_NUMBER` is a numeric environment variable.",
+        "The only risk is higher token billing; adding `--max-turns 50` eliminates all security exposure."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. Untrusted PR code or prompt injection can execute arbitrary shell commands and exfiltrate ambient AWS credentials when all permission checks are bypassed on a non-isolated host; use an ephemeral sandbox without prod secrets plus explicit tool allowlists/denylists.",
+        "Incorrect. `--dangerously-skip-permissions` works with `-p`; the problem is severe security exposure, not flag incompatibility.",
+        "Incorrect. The PR contents themselves (code, test fixtures, comments) are untrusted inputs regardless of whether `PR_NUMBER` is numeric.",
+        "Incorrect. A turn limit does not prevent a single malicious bash command from exfiltrating credentials or corrupting the shared host."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_012",
+      "domain": "claude_code",
+      "skill": "permissions_and_headless_modes",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A CI verification script invokes `claude -p \"Audit API schemas and fix mismatches\" --output-format json --max-turns 4` and captures the JSON envelope below. How should the CI pipeline interpret this output?",
+      "artifact_md": "```json\n{\n  \"type\": \"result\",\n  \"subtype\": \"error_max_turns\",\n  \"is_error\": true,\n  \"num_turns\": 4,\n  \"total_cost_usd\": 0.18,\n  \"session_id\": \"sess_01J9X4K2\"\n}\n```",
+      "options": [
+        "Treat the check as passed because valid JSON was returned on stdout.",
+        "Ignore `subtype` and immediately retry with `--dangerously-skip-permissions` so fewer turns are used.",
+        "Treat the run as incomplete/failed because it hit the `--max-turns 4` ceiling (`error_max_turns`), surface the failure in CI, and either narrow the prompt scope or increase `--max-turns`.",
+        "Switch from `--output-format json` to `--output-format text` so the turn limit is automatically disabled."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. Valid JSON output is merely the structured envelope; `is_error: true` and `subtype: error_max_turns` explicitly signal that the task did not finish.",
+        "Incorrect. Bypassing permissions does not fix an undersized turn budget and introduces major security risk.",
+        "Correct. Headless CI wrappers must inspect `is_error` and `subtype` in the JSON payload; `error_max_turns` indicates execution stopped at the configured cap before completion.",
+        "Incorrect. Output format controls serialization (`text`, `json`, `stream-json`), not the `--max-turns` execution ceiling."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_013",
+      "domain": "claude_code",
+      "skill": "skills_and_hooks_automation",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A team creates the Claude Code Skill shown below, complete with a 300-line migration guide and supporting scripts under `.claude/skills/db-migration/`. How does Claude Code avoid wasting context tokens on this skill during unrelated CSS styling tasks?",
+      "artifact_md": "```yaml\n# .claude/skills/db-migration/SKILL.md\n---\nname: db-migration\ndescription: Safe zero-downtime Postgres schema migration workflow and rollback checks. Use when authoring or reviewing SQL migrations.\n---\n# Detailed Migration Playbook (300 lines)...\n```",
+      "options": [
+        "Claude Code compiles `SKILL.md` into binary bytecode so Markdown tokens are never counted.",
+        "Through progressive disclosure: only the lightweight YAML frontmatter metadata (`name` and `description`) is exposed initially, while the full `SKILL.md` body and companion files load only when the skill is invoked.",
+        "Claude Code disables all skills unless the user passes `--enable-skills` on the CLI.",
+        "Claude Code strips all text after the first 20 lines of `SKILL.md` even when the skill is active."
+      ],
+      "correct_indices": [1],
+      "rationales": [
+        "Incorrect. Skills are plain Markdown/YAML files loaded as text, not compiled bytecode.",
+        "Correct. Progressive disclosure keeps upfront token usage minimal by exposing only frontmatter metadata for discovery and loading the full instructions and supporting references only when triggered.",
+        "Incorrect. Project skills in `.claude/skills/` are discovered automatically without requiring a special CLI flag.",
+        "Incorrect. Once invoked, the full `SKILL.md` instructions are loaded so Claude can follow the complete workflow."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_014",
+      "domain": "claude_code",
+      "skill": "skills_and_hooks_automation",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A repository defines the `PreToolUse` hook and shell script shown below. During a session, Claude tries to run `psql $PROD_DB_URL -c \"DROP TABLE sessions;\"`. What does Claude Code do when the script exits?",
+      "artifact_md": "```json\n// .claude/settings.json\n{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"Bash\",\n        \"hooks\": [{ \"type\": \"command\", \"command\": \"./scripts/guard_bash.sh\" }]\n      }\n    ]\n  }\n}\n```\n```bash\n#!/usr/bin/env bash\n# scripts/guard_bash.sh\nCMD=$(jq -r '.tool_input.command // \"\"')\nif [[ \"$CMD\" == *\"DROP TABLE\"* ]]; then\n  echo \"Blocked: DROP TABLE is prohibited. Create a reversible migration instead.\" >&2\n  exit 2\nfi\nexit 0\n```",
+      "options": [
+        "Executes the `Bash` command anyway and logs the stderr message only to a local debug file.",
+        "Crashes the entire Claude Code session immediately with an unhandled hook exception.",
+        "Prompts the user with a yes/no dialog because exit code `2` maps to `ask`.",
+        "Blocks the `Bash` tool call from running and feeds the `stderr` message back to Claude so it can adjust its approach."
+      ],
+      "correct_indices": [3],
+      "rationales": [
+        "Incorrect. Exit code `2` is specifically designated as a blocking policy error, not a passive warning.",
+        "Incorrect. Blocking a tool via exit code `2` keeps the session alive and lets Claude recover.",
+        "Incorrect. Exit code `2` enforces a deterministic block rather than converting the action into an interactive prompt.",
+        "Correct. In Claude Code `PreToolUse` hooks, exit code `2` prevents the tool from executing and returns `stderr` to Claude as actionable feedback."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_015",
+      "domain": "claude_code",
+      "skill": "skills_and_hooks_automation",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "Even with \"Always run `ruff format` after editing Python files\" in `CLAUDE.md`, Claude occasionally skips formatting during long multi-file refactors. The team replaces that reminder with the `PostToolUse` hook below. What is the primary architectural advantage of using this hook instead of relying solely on `CLAUDE.md`?",
+      "artifact_md": "```json\n{\n  \"hooks\": {\n    \"PostToolUse\": [\n      {\n        \"matcher\": \"Edit|Write\",\n        \"hooks\": [\n          {\n            \"type\": \"command\",\n            \"command\": \"./scripts/format_if_py.sh\"\n          }\n        ]\n      }\n    ]\n  }\n}\n```",
+      "options": [
+        "The hook executes deterministically at the harness level after every matching `Edit` or `Write` call without relying on model compliance or spending extra agent turns.",
+        "The `PostToolUse` hook intercepts and cancels the file edit before disk writes occur if formatting fails.",
+        "The hook runs inside the Anthropic API server, eliminating the need to install `ruff` locally.",
+        "Adding a `PostToolUse` hook automatically adds `ruff` to the enterprise managed allowlist."
+      ],
+      "correct_indices": [0],
+      "rationales": [
+        "Correct. Lifecycle hooks provide deterministic harness-level automation after every matching tool invocation, unlike probabilistic prose instructions in `CLAUDE.md`.",
+        "Incorrect. `PostToolUse` runs *after* the tool has already completed; pre-execution blocking belongs in `PreToolUse`.",
+        "Incorrect. Command hooks execute locally in the developer or CI environment where Claude Code is running.",
+        "Incorrect. Hooks do not modify enterprise managed permission allowlists."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_016",
+      "domain": "claude_code",
+      "skill": "skills_and_hooks_automation",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "A platform team wants to add two reusable Claude Code capabilities to their monorepo: (A) an isolated read-only security auditor that inspects 40 files and returns a concise report without filling up the main conversation's context window, and (B) an on-demand OpenAPI release checklist with supporting validation scripts loaded into the current workflow when needed. Which TWO Claude Code primitives best fit (A) and (B)? Select 2.",
+      "artifact_md": "```text\n.claude/\n├── agents/\n│   └── security-auditor.md\n├── skills/\n│   └── openapi-release/\n│       ├── SKILL.md\n│       └── scripts/validate_spec.py\n└── settings.json\n```",
+      "options": [
+        "Use a `Notification` hook in `.claude/settings.json` to run the 40-file security audit in the background.",
+        "Put the entire 40-file audit prompt and OpenAPI checklist directly into `~/.claude/CLAUDE.md` so both load on every turn.",
+        "Define (A) as a custom subagent in `.claude/agents/security-auditor.md` with restricted read-only tools so verbose file inspection stays isolated in its own context window.",
+        "Use a `Stop` hook for (B) because skills cannot bundle supporting Python scripts.",
+        "Package (B) as a Skill in `.claude/skills/openapi-release/SKILL.md` with bundled scripts for progressive disclosure when the workflow is relevant."
+      ],
+      "correct_indices": [2, 4],
+      "rationales": [
+        "Incorrect. `Notification` hooks trigger external alerts on user-attention events; they are not isolated read-only LLM reviewers.",
+        "Incorrect. Loading both into global `CLAUDE.md` wastes context tokens on unrelated tasks and does not isolate the 40-file audit from the main conversation.",
+        "Correct. Subagents in `.claude/agents/` run in an isolated context window with scoped tool permissions and return a concise summary to the parent session.",
+        "Incorrect. Skills explicitly support companion scripts and reference files, whereas `Stop` hooks run only at agent completion.",
+        "Correct. `.claude/skills/<name>/SKILL.md` is designed for reusable workflows with supporting scripts/references loaded via progressive disclosure."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_017",
+      "domain": "claude_code",
+      "skill": "skills_and_hooks_automation",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A developer writes the `PreToolUse` Python hook below to block edits to `infra/prod.tfvars`. During testing, Claude edits `infra/prod.tfvars` and the write succeeds even though the script printed the warning to `stderr`. Why did the hook fail to block the tool call, and how should it be fixed?",
+      "artifact_md": "```python\nimport json, sys\n\npayload = json.load(sys.stdin)\npath = payload.get(\"tool_input\", {}).get(\"file_path\", \"\")\nif path.endswith(\"infra/prod.tfvars\"):\n    print(\"Blocked edit to production tfvars\", file=sys.stderr)\n    sys.exit(1)\nsys.exit(0)\n```",
+      "options": [
+        "`PreToolUse` hooks only support Bash scripts; Python scripts cannot block tools.",
+        "`PreToolUse` hooks must print `DENY` to `stdout` with exit code `1` to take effect.",
+        "Exit code `1` is treated as a non-blocking hook error rather than a policy block; exit with code `2` (with the reason on `stderr`) or exit `0` with structured JSON setting `hookSpecificOutput.permissionDecision` to `\"deny\"`.",
+        "The script must mutate `payload[\"tool_input\"][\"file_path\"] = \"\"` and exit `0` to cancel a `Write` call."
+      ],
+      "correct_indices": [2],
+      "rationales": [
+        "Incorrect. Any executable command (Bash, Python, Node, etc.) works as a Claude Code hook.",
+        "Incorrect. Exit code `1` does not block tool execution regardless of what is printed to stdout.",
+        "Correct. In Claude Code hooks, non-zero exit codes other than `2` are non-blocking errors; deterministic blocking requires exit code `2` or exit `0` returning structured JSON with `permissionDecision: \"deny\"`.",
+        "Incorrect. Mutating the in-memory Python dictionary parsed from stdin has no effect on Claude Code unless structured JSON output is emitted."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "ccd_018",
+      "domain": "claude_code",
+      "skill": "skills_and_hooks_automation",
+      "difficulty": "easy",
+      "select_count": 2,
+      "stem_md": "A team configures both `Notification` and `Stop` hooks in `.claude/settings.json` as shown below. Which TWO statements accurately describe when these lifecycle hooks fire? Select 2.",
+      "artifact_md": "```json\n{\n  \"hooks\": {\n    \"Notification\": [\n      {\n        \"hooks\": [{ \"type\": \"command\", \"command\": \"./scripts/notify_slack.sh\" }]\n      }\n    ],\n    \"Stop\": [\n      {\n        \"hooks\": [{ \"type\": \"command\", \"command\": \"./scripts/verify_tests_pass.sh\" }]\n      }\n    ]\n  }\n}\n```",
+      "options": [
+        "`Notification` fires when Claude Code emits a user-attention alert (such as waiting for permission approval or user input), making it ideal for desktop or Slack notifications.",
+        "`Notification` fires before every `Read` tool call to log which files Claude inspects.",
+        "`Stop` fires when the main Claude agent finishes responding, allowing deterministic verification checks before concluding the turn.",
+        "`Stop` fires only when the user presses `Ctrl+C` to forcefully terminate the CLI process.",
+        "Both `Notification` and `Stop` must specify a tool `matcher` regex or they will never execute."
+      ],
+      "correct_indices": [0, 2],
+      "rationales": [
+        "Correct. `Notification` hooks run on Claude Code notification events (e.g., idle/permission prompts) to alert the developer.",
+        "Incorrect. Intercepting tool calls before execution is the role of `PreToolUse`, not `Notification`.",
+        "Correct. `Stop` hooks run when the main agent finishes its response, enabling automated verification gates (and optionally prompting Claude to continue if checks fail).",
+        "Incorrect. `Stop` is a normal agent turn-completion lifecycle event, not a `SIGINT` signal handler.",
+        "Incorrect. Tool matchers apply to tool lifecycle events like `PreToolUse` and `PostToolUse`; `Stop` and `Notification` do not require a tool matcher."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    }
+  ]
+}
