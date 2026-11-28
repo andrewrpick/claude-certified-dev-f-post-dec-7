@@ -9,9 +9,9 @@ from ccdvf_prep.blueprint import GOAL_PACE_SEC, PASSING_SCORE, TARGET_PACE_SEC, 
 from ccdvf_prep.engine import get_domain_heatmap, get_pacing_breakdown, get_readiness_trend
 from ccdvf_prep.ui.state import get_db
 from ccdvf_prep.ui.theme import (
-    COLORS,
     KpiItem,
     apply_anthropic_plotly_theme,
+    get_colors,
     render_callout,
     render_kpi_row,
     render_page_header,
@@ -19,6 +19,7 @@ from ccdvf_prep.ui.theme import (
 
 
 def render_analytics_page() -> None:
+    colors = get_colors()
     render_page_header(
         "Analytics Dashboard",
         (
@@ -54,13 +55,13 @@ def render_analytics_page() -> None:
                 mode="lines+markers+text",
                 text=[str(p.scaled_score) for p in trend],
                 textposition="top center",
-                textfont={"color": COLORS["ink_primary"], "size": 12},
+                textfont={"color": colors["ink_primary"], "size": 12},
                 name="Scaled Score",
-                line={"color": COLORS["clay"], "width": 3},
+                line={"color": colors["clay"], "width": 3},
                 marker={
                     "size": 10,
-                    "color": COLORS["clay"],
-                    "line": {"color": COLORS["surface"], "width": 2},
+                    "color": colors["clay"],
+                    "line": {"color": colors["surface"], "width": 2},
                 },
                 hovertemplate=(
                     "<b>%{x}</b><br>Scaled Score: %{y}<br>"
@@ -73,18 +74,18 @@ def render_analytics_page() -> None:
         fig_trend.add_hline(
             y=PASSING_SCORE,
             line_dash="dash",
-            line_color=COLORS["error"],
+            line_color=colors["error"],
             annotation_text=f"Pass ({PASSING_SCORE})",
             annotation_position="bottom right",
-            annotation_font_color=COLORS["error"],
+            annotation_font_color=colors["error"],
         )
         fig_trend.add_hline(
             y=TARGET_SCORE,
             line_dash="dot",
-            line_color=COLORS["success"],
+            line_color=colors["success"],
             annotation_text=f"Readiness Goal ({TARGET_SCORE})",
             annotation_position="top right",
-            annotation_font_color=COLORS["success"],
+            annotation_font_color=colors["success"],
         )
         apply_anthropic_plotly_theme(fig_trend, height=360)
         fig_trend.update_layout(
@@ -135,12 +136,12 @@ def render_analytics_page() -> None:
                 y=[r.domain_name for r in sorted_by_gap],
                 orientation="h",
                 marker_color=[
-                    COLORS["error"] if (r.accuracy_pct or 0.0) < 70.0 else COLORS["clay"]
+                    colors["error"] if (r.accuracy_pct or 0.0) < 70.0 else colors["clay"]
                     for r in sorted_by_gap
                 ],
                 text=[f"{r.accuracy_pct:.1f}% acc ({r.attempts_count} Qs)" for r in sorted_by_gap],
                 textposition="auto",
-                textfont={"color": COLORS["surface"]},
+                textfont={"color": colors["surface"]},
             )
         )
         apply_anthropic_plotly_theme(fig_gap, height=340)
@@ -187,28 +188,28 @@ def render_analytics_page() -> None:
                 x=[r.domain_name for r in paced_domains],
                 y=[r.avg_time_sec for r in paced_domains],
                 marker_color=[
-                    COLORS["error"] if r.exceeds_budget else COLORS["slate"] for r in paced_domains
+                    colors["error"] if r.exceeds_budget else colors["slate"] for r in paced_domains
                 ],
                 text=[f"{r.avg_time_sec:.1f}s" for r in paced_domains],
                 textposition="outside",
-                textfont={"color": COLORS["ink_secondary"]},
+                textfont={"color": colors["ink_secondary"]},
             )
         )
         fig_pace.add_hline(
             y=TARGET_PACE_SEC,
             line_dash="dash",
-            line_color=COLORS["error"],
+            line_color=colors["error"],
             annotation_text=f"Exam Limit ({TARGET_PACE_SEC}s)",
             annotation_position="top right",
-            annotation_font_color=COLORS["error"],
+            annotation_font_color=colors["error"],
         )
         fig_pace.add_hline(
             y=GOAL_PACE_SEC,
             line_dash="dot",
-            line_color=COLORS["success"],
+            line_color=colors["success"],
             annotation_text=f"Goal ({GOAL_PACE_SEC}s)",
             annotation_position="bottom right",
-            annotation_font_color=COLORS["success"],
+            annotation_font_color=colors["success"],
         )
         apply_anthropic_plotly_theme(fig_pace, height=370)
         fig_pace.update_layout(

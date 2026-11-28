@@ -14,7 +14,7 @@ from ccdvf_prep.ui.pages.simulator import render_simulator_page
 from ccdvf_prep.ui.theme import (
     inject_anthropic_theme,
     render_brand_sidebar,
-    render_sidebar_blueprint_footer,
+    render_sidebar_controls,
 )
 
 
@@ -53,7 +53,7 @@ def main() -> None:
     }
 
     nav = st.navigation(pages)
-    render_sidebar_blueprint_footer()
+    render_sidebar_controls()
     nav.run()
 
 

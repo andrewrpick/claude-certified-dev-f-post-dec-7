@@ -29,6 +29,12 @@ def test_streamlit_app_boots_cleanly(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert not at.exception
     assert _has_rendered_text(at, "Claude Certified Developer")
 
+    # Toggle Dark mode on and verify clean re-render
+    assert len(at.toggle) == 1
+    at.toggle[0].set_value(True).run()
+    assert not at.exception
+    assert _has_rendered_text(at, "Claude Certified Developer")
+
 
 @pytest.mark.parametrize(
     ("page_func_path", "expected_heading"),
