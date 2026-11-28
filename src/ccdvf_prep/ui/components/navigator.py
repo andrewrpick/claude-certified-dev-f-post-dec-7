@@ -39,7 +39,7 @@ def render_navigator_grid(
         st.caption(f"No questions match filter: {filter_mode}.")
         return
 
-    st.caption("Legend: `[#]` Current  |  `✓` Answered  |  `⚑` Flagged  |  `○` Unanswered")
+    st.caption("Terracotta = Current  ·  ✓ Answered  ·  ⚑ Flagged  ·  ○ Unanswered")
     cols_per_row = 7
     for row_start in range(0, len(indices), cols_per_row):
         row_items = indices[row_start : row_start + cols_per_row]

@@ -1,4 +1,4 @@
-"""Overview & quick-start home page."""
+"""Overview & quick-start home page styled with the Anthropic editorial design system."""
 
 from __future__ import annotations
 
@@ -16,21 +16,25 @@ from ccdvf_prep.blueprint import (
     UNSCORED_ITEMS,
     load_taxonomy,
 )
-from ccdvf_prep.db import count_questions_by_domain, list_review_states
+from ccdvf_prep.db import count_questions_by_domain, list_notes, list_review_states
 from ccdvf_prep.engine import (
     check_mock_readiness,
     get_pacing_breakdown,
     get_readiness_trend,
 )
-from ccdvf_prep.io import import_bank_directory
+from ccdvf_prep.io import import_bank_directory, load_study_guides
 from ccdvf_prep.ui.state import get_db
+from ccdvf_prep.ui.theme import KpiItem, render_callout, render_kpi_row, render_page_header
 
 
 def render_home_page() -> None:
-    st.title("CCDV-F Exam Prep — Version 1.1 Blueprint")
-    st.caption(
-        "Single-user local trainer for the post-December 7, 2026 Claude Certified Developer – "
-        "Foundations exam."
+    render_page_header(
+        "Claude Certified Developer — Foundations",
+        (
+            "Focused local workspace for the Version 1.1 blueprint effective December 7, 2026: "
+            "read domain guides, run targeted drills, and sit timed 70-question simulations."
+        ),
+        eyebrow="Exam Preparation · Version 1.1 Blueprint",
     )
 
     conn = get_db()
@@ -39,11 +43,15 @@ def render_home_page() -> None:
     pacing = get_pacing_breakdown(conn)
     active_review = list_review_states(conn, status="active")
     mastered_review = list_review_states(conn, status="mastered")
+    guides = load_study_guides()
+    personal_notes = list_notes(conn)
 
     if readiness.total_available == 0 and DEFAULT_SEED_BANK_DIR.exists():
-        st.info(
-            "Your local question bank is currently empty. Import the bundled validated "
-            "post-Dec 7 starter bank to begin drilling and running full 70-question mocks."
+        render_callout(
+            "Your local question bank is empty. Import the bundled 210-question starter bank "
+            "to unlock full 70-question mocks and domain drills.",
+            title="Get started in one click",
+            tone="warning",
         )
         if st.button("Import Starter Bank (210 Questions)", type="primary"):
             summary = import_bank_directory(conn, DEFAULT_SEED_BANK_DIR)
@@ -53,45 +61,89 @@ def render_home_page() -> None:
             )
             st.rerun()
 
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric(
-        "Question Bank",
-        f"{readiness.total_available} items",
-        delta="Mock ready" if readiness.is_ready else "Needs more items",
-        delta_color="normal" if readiness.is_ready else "off",
-    )
-    if trend:
-        latest = trend[-1]
-        col2.metric(
-            "Latest Mock Score",
-            f"{latest.scaled_score} / 1,000",
-            delta=f"{'PASS' if latest.passed else 'BELOW 720'} (Goal {TARGET_SCORE}+)",
-            delta_color="normal" if latest.passed else "inverse",
+    kpis: list[KpiItem] = [
+        KpiItem(
+            label="Question Bank",
+            value=f"{readiness.total_available}",
+            subtext="Ready for 70-Q mocks" if readiness.is_ready else "Import starter bank",
+            tone="success" if readiness.is_ready else "warning",
+        ),
+        KpiItem(
+            label="Latest Mock Score",
+            value=f"{trend[-1].scaled_score}" if trend else "—",
+            subtext=(
+                f"{'Passing' if trend[-1].passed else 'Below 720'} · Goal {TARGET_SCORE}+"
+                if trend
+                else f"Pass {PASSING_SCORE} · Goal {TARGET_SCORE}+"
+            ),
+            tone=("success" if trend[-1].passed else "error") if trend else "neutral",
+        ),
+        KpiItem(
+            label="Average Pace",
+            value=(
+                f"{pacing.overall_avg_time_sec:.1f}s"
+                if pacing.overall_avg_time_sec is not None
+                else "—"
+            ),
+            subtext=(
+                f"Over {TARGET_PACE_SEC}s limit"
+                if pacing.overall_exceeds_budget
+                else f"Budget ≤ {TARGET_PACE_SEC}s · Goal < {GOAL_PACE_SEC}s"
+            ),
+            tone=(
+                ("error" if pacing.overall_exceeds_budget else "success")
+                if pacing.overall_avg_time_sec is not None
+                else "neutral"
+            ),
+        ),
+        KpiItem(
+            label="Weak-Spot Queue",
+            value=f"{len(active_review)}",
+            subtext=f"{len(mastered_review)} mastered · {len(personal_notes)} notes",
+            tone="warning" if len(active_review) > 0 else "success",
+        ),
+    ]
+    render_kpi_row(kpis)
+
+    nav_pages = st.session_state.get("nav_pages", {})
+    st.subheader("Study Paths")
+    p1, p2, p3, p4 = st.columns(4)
+    with p1, st.container(border=True):
+        st.markdown("**Study Guides**")
+        st.caption(f"{len(guides)} domain guides covering all 24 skills plus personal notes.")
+        if "notes" in nav_pages and st.button(
+            "Read Guides", key="home_go_notes", use_container_width=True
+        ):
+            st.switch_page(nav_pages["notes"])
+    with p2, st.container(border=True):
+        st.markdown("**Domain & Skill Drill**")
+        st.caption("5, 10, or 20 questions with instant rationales and paused review timing.")
+        if "drill" in nav_pages and st.button(
+            "Start Drill", key="home_go_drill", use_container_width=True
+        ):
+            st.switch_page(nav_pages["drill"])
+    with p3, st.container(border=True):
+        st.markdown("**Full Exam Simulator**")
+        st.caption(
+            f"{TOTAL_ITEMS} items ({SCORED_ITEMS} scored + {UNSCORED_ITEMS} unscored) · "
+            f"{TIME_LIMIT_SEC // 60} min."
         )
-    else:
-        col2.metric("Latest Mock Score", "—", delta=f"Pass {PASSING_SCORE} / Goal {TARGET_SCORE}+")
+        if "simulator" in nav_pages and st.button(
+            "Open Simulator", key="home_go_sim", type="primary", use_container_width=True
+        ):
+            st.switch_page(nav_pages["simulator"])
+    with p4, st.container(border=True):
+        st.markdown("**Weak-Spot Review**")
+        st.caption("Ordered by Weight × Error Rate; 2 separate sessions to master.")
+        if "review" in nav_pages and st.button(
+            "Review Weak Spots", key="home_go_review", use_container_width=True
+        ):
+            st.switch_page(nav_pages["review"])
 
-    if pacing.overall_avg_time_sec is not None:
-        col3.metric(
-            "Avg Pace",
-            f"{pacing.overall_avg_time_sec:.1f}s / Q",
-            delta=f"Limit {TARGET_PACE_SEC}s (Goal <{GOAL_PACE_SEC}s)",
-            delta_color="inverse" if pacing.overall_exceeds_budget else "normal",
-        )
-    else:
-        col3.metric("Avg Pace", "—", delta=f"Limit {TARGET_PACE_SEC}s / Q")
-
-    col4.metric(
-        "Weak-Spot Queue",
-        f"{len(active_review)} active",
-        delta=f"{len(mastered_review)} mastered",
-    )
-
-    st.divider()
-    st.subheader("Post-December 7 Blueprint & Bank Coverage")
+    st.subheader("Blueprint Weights & Bank Coverage")
     st.caption(
-        f"Format: {TOTAL_ITEMS} items ({SCORED_ITEMS} scored + {UNSCORED_ITEMS} unidentified "
-        f"unscored)  |  Time Limit: {TIME_LIMIT_SEC // 60} min  |  Passing Score: {PASSING_SCORE}"
+        f"Exam format: {TOTAL_ITEMS} items ({SCORED_ITEMS} scored + {UNSCORED_ITEMS} unidentified "
+        f"unscored)  ·  Time limit: {TIME_LIMIT_SEC // 60} min  ·  Passing score: {PASSING_SCORE}"
     )
 
     counts = count_questions_by_domain(conn)

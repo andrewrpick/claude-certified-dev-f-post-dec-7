@@ -8,6 +8,8 @@ from collections.abc import Sequence
 
 from ccdvf_prep.models import (
     AttemptRecord,
+    NoteRecord,
+    NoteScope,
     Question,
     ReviewStateRecord,
     SessionMode,
@@ -368,3 +370,106 @@ def list_review_states(
             "SELECT * FROM review_state ORDER BY status ASC, next_due_at ASC"
         ).fetchall()
     return [_row_to_review_state(row) for row in rows]
+
+
+def _row_to_note(row: sqlite3.Row) -> NoteRecord:
+    return NoteRecord(
+        id=row["id"],
+        scope_type=row["scope_type"],
+        domain=row["domain"],
+        skill=row["skill"],
+        question_id=row["question_id"],
+        title=row["title"],
+        body_md=row["body_md"],
+        updated_at=row["updated_at"],
+    )
+
+
+def upsert_note(conn: sqlite3.Connection, note: NoteRecord) -> NoteRecord:
+    """Insert or update a personal Markdown note by ID."""
+    with conn:
+        conn.execute(
+            """
+            INSERT INTO notes (
+                id, scope_type, domain, skill, question_id, title, body_md, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                scope_type = excluded.scope_type,
+                domain = excluded.domain,
+                skill = excluded.skill,
+                question_id = excluded.question_id,
+                title = excluded.title,
+                body_md = excluded.body_md,
+                updated_at = excluded.updated_at
+            """,
+            (
+                note.id,
+                note.scope_type,
+                note.domain,
+                note.skill,
+                note.question_id,
+                note.title.strip(),
+                note.body_md,
+                note.updated_at,
+            ),
+        )
+    return note
+
+
+def get_note(conn: sqlite3.Connection, note_id: str) -> NoteRecord | None:
+    row = conn.execute("SELECT * FROM notes WHERE id = ?", (note_id,)).fetchone()
+    return _row_to_note(row) if row is not None else None
+
+
+def get_question_note(conn: sqlite3.Connection, question_id: str) -> NoteRecord | None:
+    """Return the personal note attached to a specific question, if any."""
+    row = conn.execute(
+        "SELECT * FROM notes WHERE scope_type = 'question' AND question_id = ? "
+        "ORDER BY updated_at DESC LIMIT 1",
+        (question_id,),
+    ).fetchone()
+    return _row_to_note(row) if row is not None else None
+
+
+def list_notes(
+    conn: sqlite3.Connection,
+    *,
+    scope_type: NoteScope | None = None,
+    domain: str | None = None,
+    skill: str | None = None,
+    question_id: str | None = None,
+    search: str | None = None,
+) -> list[NoteRecord]:
+    """List personal notes matching optional filters, newest updated first."""
+    clauses: list[str] = []
+    params: list[object] = []
+
+    if scope_type is not None:
+        clauses.append("scope_type = ?")
+        params.append(scope_type)
+    if domain is not None:
+        clauses.append("domain = ?")
+        params.append(domain)
+    if skill is not None:
+        clauses.append("skill = ?")
+        params.append(skill)
+    if question_id is not None:
+        clauses.append("question_id = ?")
+        params.append(question_id)
+    if search and search.strip():
+        like = f"%{search.strip().lower()}%"
+        clauses.append("(LOWER(title) LIKE ? OR LOWER(body_md) LIKE ?)")
+        params.extend([like, like])
+
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = conn.execute(
+        f"SELECT * FROM notes {where} ORDER BY updated_at DESC, id ASC",
+        params,
+    ).fetchall()
+    return [_row_to_note(row) for row in rows]
+
+
+def delete_note(conn: sqlite3.Connection, note_id: str) -> bool:
+    with conn:
+        cur = conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+    return cur.rowcount > 0

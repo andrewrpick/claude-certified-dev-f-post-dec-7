@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from ccdvf_prep.db.repository import (
     list_attempts,
+    list_notes,
     list_questions,
     list_review_states,
     list_sessions,
@@ -163,16 +164,18 @@ def export_question_bank_json(conn: sqlite3.Connection) -> str:
 
 
 def export_full_backup_json(conn: sqlite3.Connection) -> str:
-    """Export questions, sessions, attempts, and review_state as a JSON backup."""
+    """Export questions, sessions, attempts, review_state, and personal notes as a JSON backup."""
     questions = list_questions(conn)
     sessions = list_sessions(conn)
     attempts = list_attempts(conn)
     review_states = list_review_states(conn)
+    notes = list_notes(conn)
     payload = {
         "exported_at": utc_now_iso(),
         "questions": [q.model_dump() for q in questions],
         "sessions": [s.model_dump() for s in sessions],
         "attempts": [a.model_dump() for a in attempts],
         "review_state": [r.model_dump() for r in review_states],
+        "notes": [n.model_dump() for n in notes],
     }
     return json.dumps(payload, indent=2, ensure_ascii=False)

@@ -22,7 +22,9 @@ from ccdvf_prep.ui.components.question_renderer import (
     render_question_content,
     render_rationales,
 )
+from ccdvf_prep.ui.components.study_note_panel import render_related_study_note_panel
 from ccdvf_prep.ui.state import get_db
+from ccdvf_prep.ui.theme import KpiItem, render_callout, render_kpi_row, render_page_header
 
 STATE_KEY = "review_session"
 
@@ -59,15 +61,32 @@ def _render_queue_overview() -> None:
     queue = get_prioritized_review_queue(conn)
     mastered = list_review_states(conn, status="mastered")
     priorities = compute_domain_priorities(conn)
-
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Active Weak-Spot Items", str(len(queue)))
-    c2.metric("Mastered Items", str(len(mastered)))
     top_dom = next((p for p in priorities if p.active_count > 0), None)
-    c3.metric(
-        "Highest-Impact Domain",
-        top_dom.domain_name if top_dom else "—",
-        delta=f"Impact {top_dom.impact_score:.3f}" if top_dom else "No active weak spots",
+
+    render_kpi_row(
+        [
+            KpiItem(
+                label="Active Weak Spots",
+                value=str(len(queue)),
+                subtext="Queued from misses & flags",
+                tone="warning" if len(queue) > 0 else "success",
+            ),
+            KpiItem(
+                label="Mastered Items",
+                value=str(len(mastered)),
+                subtext=f"{MASTERY_CONSECUTIVE_REQUIRED} separate sessions correct",
+                tone="success" if len(mastered) > 0 else "neutral",
+            ),
+            KpiItem(
+                label="Top-Impact Domain",
+                value=top_dom.domain_name if top_dom else "—",
+                subtext=(
+                    f"Impact {top_dom.impact_score:.3f} ({top_dom.active_count} queued)"
+                    if top_dom
+                    else "Queue clear"
+                ),
+            ),
+        ]
     )
 
     st.subheader("Domain Impact Priority (Blueprint Weight × Error Rate)")
@@ -87,22 +106,24 @@ def _render_queue_overview() -> None:
     )
 
     if not queue:
-        st.info(
-            "Your weak-spot queue is clear! Missed or flagged questions from Drills and "
-            "Full Mocks will automatically appear here."
+        render_callout(
+            "Your weak-spot queue is clear. Missed or flagged questions from Drills and "
+            "Full Mocks will automatically appear here.",
+            tone="success",
         )
         return
 
-    max_count = min(20, len(queue))
-    batch_size = st.slider(
-        "Review session size",
-        min_value=1,
-        max_value=max_count,
-        value=min(10, max_count),
-    )
-    if st.button("Start Prioritized Review Session", type="primary"):
-        _start_review_session(queue[:batch_size])
-        st.rerun()
+    with st.container(border=True):
+        max_count = min(20, len(queue))
+        batch_size = st.slider(
+            "Review session size",
+            min_value=1,
+            max_value=max_count,
+            value=min(10, max_count),
+        )
+        if st.button("Start Prioritized Review Session", type="primary"):
+            _start_review_session(queue[:batch_size])
+            st.rerun()
 
 
 def _render_review_summary(state: dict) -> None:
@@ -111,11 +132,18 @@ def _render_review_summary(state: dict) -> None:
     correct = sum(1 for r in results if r["is_correct"])
     mastered_now = sum(1 for r in results if r["mastered"])
 
-    st.success("Weak-spot review session complete!")
-    c1, c2, c3 = st.columns(3)
-    c1.metric("Reviewed", str(total))
-    c2.metric("Correct", f"{correct} / {total}")
-    c3.metric("Newly Mastered", str(mastered_now))
+    render_callout(
+        "Review session saved. Mastered items have been graduated from the active queue.",
+        title="Review Session Complete",
+        tone="success",
+    )
+    render_kpi_row(
+        [
+            KpiItem(label="Reviewed", value=str(total)),
+            KpiItem(label="Correct", value=f"{correct} / {total}"),
+            KpiItem(label="Newly Mastered", value=str(mastered_now), tone="success"),
+        ]
+    )
 
     if st.button("Back to Review Queue", type="primary"):
         del st.session_state[STATE_KEY]
@@ -123,11 +151,14 @@ def _render_review_summary(state: dict) -> None:
 
 
 def render_review_page() -> None:
-    st.title("Weak-Spot Review Queue")
-    st.caption(
-        "Missed and flagged items prioritized by Blueprint Weight × Domain Error Rate. "
-        f"Items move to Mastered after {MASTERY_CONSECUTIVE_REQUIRED} consecutive correct "
-        "answers spaced across separate sessions."
+    render_page_header(
+        "Weak-Spot Review Queue",
+        (
+            "Missed and flagged items prioritized by Blueprint Weight × Domain Error Rate. "
+            f"Items graduate to Mastered after {MASTERY_CONSECUTIVE_REQUIRED} consecutive "
+            "correct answers spaced across separate sessions."
+        ),
+        eyebrow="Practice · Spaced Repetition",
     )
 
     if STATE_KEY not in st.session_state:
@@ -151,7 +182,7 @@ def render_review_page() -> None:
         st.subheader(f"Review Item {idx + 1} of {len(items)}")
     with col_h2:
         st.caption(
-            f"Streak: **{item.state.consecutive_correct}/{MASTERY_CONSECUTIVE_REQUIRED}**  |  "
+            f"Streak: **{item.state.consecutive_correct}/{MASTERY_CONSECUTIVE_REQUIRED}**  ·  "
             f"Domain impact: **{item.domain_impact_score:.3f}**"
         )
 
@@ -226,12 +257,16 @@ def render_review_page() -> None:
                 state["finished"] = True
                 st.rerun()
     else:
-        st.info(state["last_status_note"])
+        render_callout(
+            state["last_status_note"],
+            tone="success" if state["last_correct"] else "warning",
+        )
         render_rationales(
             question,
             state["last_selected"],
             is_correct=state["last_correct"],
         )
+        render_related_study_note_panel(conn, question, key_prefix=key_prefix)
         is_last = idx + 1 >= len(items)
         if st.button(
             "Finish Review" if is_last else "Next Review Item",

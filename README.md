@@ -13,6 +13,7 @@ See [`docs/PRD.md`](docs/PRD.md) for the product specification and [`AGENTS.md`]
 - **Passing Score:** `720 / 1,000` (`100–1,000` simulated scaled score calculated strictly from the 60 scored items; readiness goal `800+`)
 - **Skill Coverage:** 24 task-oriented skills across 8 weighted domains ([`data/taxonomy.yaml`](data/taxonomy.yaml))
 - **Bundled Seed Bank:** 210 validated scenario/code/trace questions in [`data/banks/seed_v1/`](data/banks/seed_v1/) (enough for **3 non-overlapping full mocks**)
+- **Built-in Study Guides & Notes:** 8 domain study guides covering all 24 skills in [`data/notes/`](data/notes/) (readable/searchable in-app or in VS Code/Obsidian), plus personal and per-question Markdown notes stored in SQLite
 
 ---
 
@@ -51,15 +52,18 @@ Your browser will open automatically (default `http://localhost:8501`).
 ### 3. Recommended Study Workflow
 
 1. **First Launch:** On **Overview** (or **Question Bank**), click **Import Starter Bank** to load all 210 validated post-Dec 7 questions into your local SQLite database.
-2. **Daily Practice (15–30 min):**
+2. **Read & Annotate Study Guides:**
+   - Open **Study Guide & Notes** to read through the 8 post-Dec 7 domain guides (or search across all guides and drop your own extra `.md` files into `data/notes/`).
+   - Capture personal Markdown notes in the **My Personal Notes** tab or directly on any question after revealing answers in Drill, Weak-Spot Review, or Post-Mock Review.
+3. **Daily Practice (15–30 min):**
    - Open **Weak-Spot Review** first to drill missed/flagged items prioritized by `Blueprint Weight × Domain Error Rate`. Items graduate to *Mastered* after 2 consecutive correct answers spaced across separate sessions.
-   - Run 1–2 **Domain & Skill Drills** (5, 10, or 20 questions) filtered to weak domains/skills. Per-option rationales reveal immediately and the per-question timer pauses while you read them.
-3. **Weekly Timed Mock (120 min):**
+   - Run 1–2 **Domain & Skill Drills** (5, 10, or 20 questions) filtered to weak domains/skills. Per-option rationales and a collapsible **Related Study Guide** panel reveal immediately while the timer pauses.
+4. **Weekly Timed Mock (120 min):**
    - Launch **Full Exam Simulator** for a 70-question timed exam (`60` scored + `10` unscored) with a live countdown, flag/navigator grid, and automatic submission at `00:00`.
-4. **Track Readiness:**
+5. **Track Readiness:**
    - Open **Analytics Dashboard** to review your scaled score trend against the `720` pass threshold / `800` readiness goal, domain heatmap, and pacing breakdown (domains averaging `> 103s` are flagged red).
-5. **Backups & Custom Questions:**
-   - On **Question Bank**, upload custom `.json`/`.yaml` banks or click **Export Full Backup** anytime to save your questions and study history.
+6. **Backups & Custom Questions:**
+   - On **Question Bank**, upload custom `.json`/`.yaml` banks or click **Export Full Backup** anytime to save your questions, study history, and personal notes.
 
 ---
 

@@ -29,25 +29,31 @@ def render_mock_countdown_timer(
         return
 
     avg_pace = elapsed / answered_count if answered_count > 0 else 0.0
-    col1, col2, col3 = st.columns([2, 2, 2])
-    with col1:
-        label = "Time Remaining"
-        if remaining <= 600:
-            st.error(f"**{label}:** `{format_duration_mmss(remaining)}`")
-        elif remaining <= 1800:
-            st.warning(f"**{label}:** `{format_duration_mmss(remaining)}`")
-        else:
-            st.info(f"**{label}:** `{format_duration_mmss(remaining)}`")
-    with col2:
-        st.metric("Progress", f"{answered_count} / {TOTAL_ITEMS} answered")
-    with col3:
-        if answered_count > 0:
-            delta_color = "inverse" if avg_pace > TARGET_PACE_SEC else "normal"
-            st.metric(
-                "Current Pace",
-                f"{avg_pace:.1f}s / Q",
-                delta=f"Budget {TARGET_PACE_SEC}s",
-                delta_color=delta_color,
-            )
-        else:
-            st.metric("Current Pace", "—", delta=f"Budget {TARGET_PACE_SEC}s")
+    time_tone = ""
+    if remaining <= 600:
+        time_tone = "tone-error"
+    elif remaining <= 1800:
+        time_tone = "tone-warning"
+
+    pace_tone = "tone-error" if (answered_count > 0 and avg_pace > TARGET_PACE_SEC) else ""
+    pace_display = f"{avg_pace:.1f}s / Q" if answered_count > 0 else "—"
+
+    st.markdown(
+        f"""
+        <div class="an-exam-bar">
+            <div class="an-exam-pill {time_tone}">
+                <div class="an-exam-pill-label">Time Remaining</div>
+                <div class="an-exam-pill-value">{format_duration_mmss(remaining)}</div>
+            </div>
+            <div class="an-exam-pill">
+                <div class="an-exam-pill-label">Answered</div>
+                <div class="an-exam-pill-value">{answered_count} / {TOTAL_ITEMS}</div>
+            </div>
+            <div class="an-exam-pill {pace_tone}">
+                <div class="an-exam-pill-label">Current Pace (Budget ≤ {TARGET_PACE_SEC}s)</div>
+                <div class="an-exam-pill-value">{pace_display}</div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )

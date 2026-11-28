@@ -31,8 +31,10 @@ from ccdvf_prep.ui.components.question_renderer import (
     render_question_content,
     render_rationales,
 )
+from ccdvf_prep.ui.components.study_note_panel import render_related_study_note_panel
 from ccdvf_prep.ui.components.timer import render_mock_countdown_timer
 from ccdvf_prep.ui.state import format_duration_mmss, get_db
+from ccdvf_prep.ui.theme import KpiItem, render_callout, render_kpi_row, render_page_header
 
 STATE_KEY = "mock_simulator_state"
 
@@ -129,18 +131,20 @@ def _render_pre_exam() -> None:
     conn = get_db()
     readiness = check_mock_readiness(conn)
 
-    st.markdown(
-        f"""
-        **Exam Rules (Post-December 7, 2026 Blueprint):**
-        - **{TOTAL_ITEMS} total items** ({SCORED_ITEMS} scored according to the 8 domain weights +
-          {UNSCORED_ITEMS} unidentified unscored items shuffled in).
-        - **{TIME_LIMIT_SEC // 60} minutes** hard countdown timer with automatic submission at
-          `00:00`.
-        - **No correctness feedback** until final submission.
-        - **Simulated scaled score:** `100–1,000` (pass `>= {PASSING_SCORE}`), computed strictly
-          from the {SCORED_ITEMS} scored items.
-        """
-    )
+    with st.container(border=True):
+        st.markdown(
+            f"""
+            **Exam Rules — Version 1.1 Blueprint (Effective December 7, 2026)**
+            - **{TOTAL_ITEMS} total items:** {SCORED_ITEMS} scored according to the 8 domain
+              weights plus {UNSCORED_ITEMS} unidentified unscored items shuffled in.
+            - **{TIME_LIMIT_SEC // 60} minutes** hard countdown timer with automatic submission at
+              `00:00`.
+            - **Zero feedback during the exam** — full rationales and scored/unscored labels unlock
+              after submission.
+            - **Simulated scaled score:** `100–1,000` (pass `>= {PASSING_SCORE}`), computed
+              strictly from the {SCORED_ITEMS} scored items.
+            """
+        )
 
     st.subheader("Bank Readiness Check")
     st.dataframe(
@@ -158,10 +162,12 @@ def _render_pre_exam() -> None:
     )
 
     if not readiness.is_ready:
-        st.warning(
+        render_callout(
             "Your bank does not yet have enough items to assemble a full 70-question mock "
             f"(remaining unscored-eligible pool: {readiness.unscored_eligible_remaining}/"
-            f"{UNSCORED_ITEMS}). Import the starter bank on the **Question Bank** page."
+            f"{UNSCORED_ITEMS}). Import the starter bank on the Question Bank page.",
+            title="Additional questions needed",
+            tone="warning",
         )
         return
 
@@ -176,31 +182,54 @@ def _render_results(state: dict) -> None:
     attempts: list[AttemptRecord] = state["attempts"]
 
     if state["auto_submitted"]:
-        st.warning("Time expired at 00:00 — your exam was automatically submitted.")
+        render_callout(
+            "Time expired at 00:00 — your exam was automatically submitted.",
+            title="Auto-Submitted",
+            tone="warning",
+        )
 
     if evaluation.passed:
-        st.success(
-            f"PASSED — Simulated Scaled Score: **{evaluation.scaled_score} / 1,000** "
-            f"(Passing threshold: {PASSING_SCORE})"
+        render_callout(
+            f"Simulated Scaled Score: {evaluation.scaled_score} / 1,000 "
+            f"(Passing threshold: {PASSING_SCORE}).",
+            title="Passed",
+            tone="success",
         )
     else:
-        st.error(
-            f"NOT YET PASSING — Simulated Scaled Score: **{evaluation.scaled_score} / 1,000** "
-            f"(Passing threshold: {PASSING_SCORE})"
+        render_callout(
+            f"Simulated Scaled Score: {evaluation.scaled_score} / 1,000 "
+            f"(Passing threshold: {PASSING_SCORE}). Focus on high-impact missed domains below.",
+            title="Below Passing Threshold",
+            tone="error",
         )
 
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Scaled Score", f"{evaluation.scaled_score} / 1,000")
-    c2.metric("Scored Items Correct", f"{evaluation.scored_correct} / {evaluation.scored_total}")
-    c3.metric(
-        "Unscored Items (Not Counted)",
-        f"{evaluation.unscored_correct} / {evaluation.unscored_total}",
-    )
-    c4.metric(
-        "Average Pace",
-        f"{evaluation.avg_time_sec:.1f}s / Q",
-        delta=f"Total {format_duration_mmss(evaluation.total_time_sec)}",
-        delta_color="inverse" if evaluation.exceeds_pace_budget else "normal",
+    render_kpi_row(
+        [
+            KpiItem(
+                label="Scaled Score",
+                value=f"{evaluation.scaled_score}",
+                subtext=f"Pass ≥ {PASSING_SCORE} · Scale 100–1,000",
+                tone="success" if evaluation.passed else "error",
+            ),
+            KpiItem(
+                label="Scored Items",
+                value=f"{evaluation.scored_correct} / {evaluation.scored_total}",
+                subtext=(
+                    f"{evaluation.scored_correct / evaluation.scored_total * 100:.1f}% accuracy"
+                ),
+            ),
+            KpiItem(
+                label="Unscored Pretest",
+                value=f"{evaluation.unscored_correct} / {evaluation.unscored_total}",
+                subtext="Excluded from scaled score",
+            ),
+            KpiItem(
+                label="Average Pace",
+                value=f"{evaluation.avg_time_sec:.1f}s",
+                subtext=f"Total {format_duration_mmss(evaluation.total_time_sec)}",
+                tone="error" if evaluation.exceeds_pace_budget else "success",
+            ),
+        ]
     )
 
     st.subheader("Domain Accuracy & Pacing Breakdown")
@@ -233,10 +262,10 @@ def _render_results(state: dict) -> None:
             continue
         scored_tag = "Scored" if item.is_scored else "Unscored (Pretest)"
         result_tag = "Correct" if att.is_correct else "Missed"
-        flag_tag = " | Flagged" if att.flagged else ""
+        flag_tag = " · Flagged" if att.flagged else ""
         header = (
-            f"Q{idx} — {result_tag} ({scored_tag}{flag_tag}) — "
-            f"{att.time_spent_sec:.1f}s — {item.question.id}"
+            f"Q{idx} — {result_tag} ({scored_tag}{flag_tag}) · "
+            f"{att.time_spent_sec:.1f}s · {item.question.id}"
         )
         with st.expander(header, expanded=False):
             render_question_content(item.question, show_metadata=True)
@@ -245,6 +274,12 @@ def _render_results(state: dict) -> None:
                 att.selected_indices,
                 is_correct=att.is_correct,
             )
+            render_related_study_note_panel(
+                get_db(),
+                item.question,
+                key_prefix=f"sim_rev_{state['session_id']}_{idx}",
+                use_expander=False,
+            )
 
     if st.button("Exit Results & Return to Simulator Setup", type="primary"):
         del st.session_state[STATE_KEY]
@@ -252,7 +287,15 @@ def _render_results(state: dict) -> None:
 
 
 def render_simulator_page() -> None:
-    st.title("Full Exam Simulator")
+    render_page_header(
+        "Full Exam Simulator",
+        (
+            f"Timed {TOTAL_ITEMS}-question simulation ({SCORED_ITEMS} weighted scored + "
+            f"{UNSCORED_ITEMS} unidentified unscored) with a hard {TIME_LIMIT_SEC // 60}-minute "
+            "countdown."
+        ),
+        eyebrow="Practice · Timed Simulation",
+    )
 
     if STATE_KEY not in st.session_state:
         _render_pre_exam()
@@ -289,7 +332,6 @@ def render_simulator_page() -> None:
         question = item.question
 
         st.subheader(f"Question {idx + 1} of {len(items)}")
-        # Hide domain/difficulty/unscored hints during live exam for realistic simulation
         render_question_content(question, show_metadata=False)
 
         key_prefix = f"sim_{state['session_id']}_{idx}"
@@ -328,12 +370,18 @@ def render_simulator_page() -> None:
         if state.get("confirm_submit"):
             unanswered = len(items) - answered_count
             if unanswered > 0:
-                st.warning(
-                    f"You still have **{unanswered}** unanswered or partially answered "
-                    "question(s). Are you sure you want to submit now?"
+                render_callout(
+                    f"You still have {unanswered} unanswered or partially answered question(s). "
+                    "Are you sure you want to submit now?",
+                    title="Confirm Submission",
+                    tone="warning",
                 )
             else:
-                st.info("All 70 questions answered. Confirm final submission?")
+                render_callout(
+                    "All 70 questions answered. Confirm final submission?",
+                    title="Ready to Submit",
+                    tone="neutral",
+                )
             c_yes, c_no = st.columns(2)
             with c_yes:
                 if st.button("Confirm Final Submit", type="primary", use_container_width=True):
@@ -344,7 +392,7 @@ def render_simulator_page() -> None:
                     state["confirm_submit"] = False
                     st.rerun()
 
-    with nav_col:
+    with nav_col, st.container(border=True):
         st.markdown("#### Question Navigator")
         render_navigator_grid(
             total_items=len(items),
@@ -354,4 +402,4 @@ def render_simulator_page() -> None:
             flagged=state["flagged"],
             on_select=_jump_to,
         )
-        st.caption(f"Target pace: <= {TARGET_PACE_SEC}s/question")
+        st.caption(f"Target pace: ≤ {TARGET_PACE_SEC}s/question")

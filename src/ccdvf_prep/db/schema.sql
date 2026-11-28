@@ -57,3 +57,17 @@ CREATE TABLE IF NOT EXISTS review_state (
 );
 
 CREATE INDEX IF NOT EXISTS idx_review_state_status_due ON review_state (status, next_due_at);
+
+CREATE TABLE IF NOT EXISTS notes (
+    id TEXT PRIMARY KEY,
+    scope_type TEXT NOT NULL CHECK (scope_type IN ('general', 'domain', 'skill', 'question')),
+    domain TEXT,
+    skill TEXT,
+    question_id TEXT REFERENCES questions (id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body_md TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_notes_scope ON notes (scope_type, domain, skill);
+CREATE INDEX IF NOT EXISTS idx_notes_question ON notes (question_id);

@@ -21,14 +21,14 @@ from ccdvf_prep.ui.components.question_renderer import (
     render_question_content,
     render_rationales,
 )
+from ccdvf_prep.ui.components.study_note_panel import render_related_study_note_panel
 from ccdvf_prep.ui.state import get_db
+from ccdvf_prep.ui.theme import KpiItem, render_callout, render_kpi_row, render_page_header
 
 STATE_KEY = "drill_session"
 
 
-def _start_drill(
-    questions: list[Question],
-) -> None:
+def _start_drill(questions: list[Question]) -> None:
     conn = get_db()
     session_id = f"drill_{uuid.uuid4().hex[:12]}"
     create_session(
@@ -60,56 +60,60 @@ def _render_setup() -> None:
     taxonomy = load_taxonomy()
     domain_labels = {d.id: f"{d.name} ({int(round(d.weight * 100))}%)" for d in taxonomy}
 
-    st.subheader("Configure Drill Session")
-    selected_domains = st.multiselect(
-        "Domains (leave empty for all 8 domains)",
-        options=[d.id for d in taxonomy],
-        format_func=lambda did: domain_labels[did],
-    )
-
-    active_domain_ids = selected_domains or [d.id for d in taxonomy]
-    skill_options: list[str] = []
-    skill_labels: dict[str, str] = {}
-    for d in taxonomy:
-        if d.id in active_domain_ids:
-            for s in d.skills:
-                skill_options.append(s.id)
-                skill_labels[s.id] = f"{d.name}: {s.name}"
-
-    selected_skills = st.multiselect(
-        "Skills (optional)",
-        options=skill_options,
-        format_func=lambda sid: skill_labels[sid],
-    )
-
-    col1, col2 = st.columns(2)
-    with col1:
-        selected_difficulties = st.multiselect(
-            "Difficulty (leave empty for all)",
-            options=["easy", "medium", "hard"],
-            format_func=str.title,
+    with st.container(border=True):
+        st.subheader("Configure Drill Session")
+        selected_domains = st.multiselect(
+            "Domains (leave empty for all 8 domains)",
+            options=[d.id for d in taxonomy],
+            format_func=lambda did: domain_labels[did],
         )
-    with col2:
-        drill_length = st.selectbox("Session Length", options=list(VALID_DRILL_LENGTHS), index=1)
 
-    if st.button("Start Drill", type="primary"):
-        questions = sample_drill_questions(
-            conn,
-            domains=selected_domains or None,
-            skills=selected_skills or None,
-            difficulties=selected_difficulties or None,
-            length=int(drill_length),
+        active_domain_ids = selected_domains or [d.id for d in taxonomy]
+        skill_options: list[str] = []
+        skill_labels: dict[str, str] = {}
+        for d in taxonomy:
+            if d.id in active_domain_ids:
+                for s in d.skills:
+                    skill_options.append(s.id)
+                    skill_labels[s.id] = f"{d.name}: {s.name}"
+
+        selected_skills = st.multiselect(
+            "Skills (optional)",
+            options=skill_options,
+            format_func=lambda sid: skill_labels[sid],
         )
-        if not questions:
-            st.warning(
-                "No questions matched your filters. Import questions in Question Bank or broaden "
-                "your filter selection."
+
+        col1, col2 = st.columns(2)
+        with col1:
+            selected_difficulties = st.multiselect(
+                "Difficulty (leave empty for all)",
+                options=["easy", "medium", "hard"],
+                format_func=str.title,
             )
-            return
-        if len(questions) < int(drill_length):
-            st.info(f"Starting with {len(questions)} matching questions available in the bank.")
-        _start_drill(questions)
-        st.rerun()
+        with col2:
+            drill_length = st.selectbox(
+                "Session Length", options=list(VALID_DRILL_LENGTHS), index=1
+            )
+
+        if st.button("Start Drill", type="primary"):
+            questions = sample_drill_questions(
+                conn,
+                domains=selected_domains or None,
+                skills=selected_skills or None,
+                difficulties=selected_difficulties or None,
+                length=int(drill_length),
+            )
+            if not questions:
+                render_callout(
+                    "No questions matched your filters. Import the starter bank on Question Bank "
+                    "or broaden your filter selection.",
+                    tone="warning",
+                )
+                return
+            if len(questions) < int(drill_length):
+                st.info(f"Starting with {len(questions)} matching questions available in the bank.")
+            _start_drill(questions)
+            st.rerun()
 
 
 def _render_summary(state: dict) -> None:
@@ -119,12 +123,17 @@ def _render_summary(state: dict) -> None:
     avg_sec = sum(r["time_spent_sec"] for r in results) / total if total else 0.0
     flagged_cnt = sum(1 for r in results if r["flagged"])
 
-    st.success("Drill session complete!")
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Accuracy", f"{(correct / total * 100):.1f}%" if total else "0%")
-    c2.metric("Score", f"{correct} / {total}")
-    c3.metric("Avg Time / Q", f"{avg_sec:.1f}s")
-    c4.metric("Flagged for Review", str(flagged_cnt))
+    render_callout(
+        "Drill session logged to your local history.", title="Session Complete", tone="success"
+    )
+    render_kpi_row(
+        [
+            KpiItem(label="Accuracy", value=f"{(correct / total * 100):.1f}%" if total else "0%"),
+            KpiItem(label="Score", value=f"{correct} / {total}"),
+            KpiItem(label="Avg Time / Q", value=f"{avg_sec:.1f}s"),
+            KpiItem(label="Flagged for Review", value=str(flagged_cnt)),
+        ]
+    )
 
     domain_map = get_domain_map()
     st.dataframe(
@@ -148,10 +157,13 @@ def _render_summary(state: dict) -> None:
 
 
 def render_drill_page() -> None:
-    st.title("Domain & Skill Drill")
-    st.caption(
-        "Targeted practice with immediate per-option rationales. The per-question timer pauses "
-        "automatically while you review explanations."
+    render_page_header(
+        "Domain & Skill Drill",
+        (
+            "Targeted practice with immediate per-option rationales and contextual study notes. "
+            "Your per-question timer pauses automatically while reviewing explanations."
+        ),
+        eyebrow="Practice · Immediate Feedback",
     )
 
     if STATE_KEY not in st.session_state:
@@ -176,7 +188,7 @@ def render_drill_page() -> None:
         if state["revealed"]:
             st.caption(f"Timer paused at **{state['last_elapsed']:.1f}s**")
         else:
-            st.caption("Timer running (pauses on reveal)")
+            st.caption("Timer running · pauses on reveal")
 
     render_question_content(question, show_metadata=True)
 
@@ -249,6 +261,7 @@ def render_drill_page() -> None:
             state["last_selected"],
             is_correct=state["last_correct"],
         )
+        render_related_study_note_panel(conn, question, key_prefix=key_prefix)
         col_next, col_flag_after = st.columns([2, 2])
         with col_flag_after:
             if not state["last_flagged"] and st.button("Add to Weak-Spot Review Queue"):

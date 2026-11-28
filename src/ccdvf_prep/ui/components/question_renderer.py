@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from collections.abc import Sequence
 
 import streamlit as st
@@ -9,6 +10,7 @@ import streamlit as st
 from ccdvf_prep.blueprint import get_domain_map, get_domain_skills_map
 from ccdvf_prep.models import Question
 from ccdvf_prep.ui.state import option_letter
+from ccdvf_prep.ui.theme import render_callout
 
 
 def render_question_content(
@@ -22,14 +24,23 @@ def render_question_content(
         skills = get_domain_skills_map()
         domain_name = domains[question.domain].name
         skill_name = skills[question.domain][question.skill].name
-        st.caption(
-            f"**Domain:** {domain_name}  |  **Skill:** {skill_name}  |  "
-            f"**Difficulty:** {question.difficulty.title()}  |  **ID:** `{question.id}`"
+        st.markdown(
+            f"""
+            <div class="an-meta-strip">
+                <span class="an-meta-tag">{html.escape(domain_name)}</span>
+                <span>{html.escape(skill_name)}</span>
+                <span>·</span>
+                <span>{html.escape(question.difficulty.title())}</span>
+                <span>·</span>
+                <span class="an-meta-id">{html.escape(question.id)}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
-    st.markdown(question.stem_md)
-    if question.artifact_md:
-        with st.container(border=True):
+    with st.container(border=True):
+        st.markdown(question.stem_md)
+        if question.artifact_md:
             st.markdown(question.artifact_md)
 
 
@@ -70,14 +81,21 @@ def render_option_selector(
     count = len(selected)
     if not disabled:
         if count == question.select_count:
-            st.success(f"Selected {count} of {question.select_count} required options.")
+            render_callout(
+                f"Selected {count} of {question.select_count} required options.",
+                tone="success",
+            )
         elif count > question.select_count:
-            st.error(
+            render_callout(
                 f"Selected {count} options — deselect {count - question.select_count} to match "
-                f"the exact required count ({question.select_count})."
+                f"the exact required count ({question.select_count}).",
+                tone="error",
             )
         else:
-            st.info(f"Selected {count} of {question.select_count} required options.")
+            render_callout(
+                f"Selected {count} of {question.select_count} required options.",
+                tone="neutral",
+            )
     return sorted(selected)
 
 
@@ -89,15 +107,19 @@ def render_rationales(
 ) -> None:
     """Display per-option explanations showing why the right answer works and distractors fail."""
     if is_correct:
-        st.success("Correct!")
+        render_callout("Your response matches the keyed answer.", title="Correct", tone="success")
     else:
         correct_letters = ", ".join(option_letter(i) for i in question.correct_indices)
-        st.error(f"Incorrect. Correct answer: **{correct_letters}**")
+        render_callout(
+            f"Correct answer: {correct_letters}. Review each option rationale below.",
+            title="Incorrect",
+            tone="error",
+        )
 
     selected_set = set(selected_indices)
     correct_set = set(question.correct_indices)
 
-    st.markdown("#### Per-Option Rationale")
+    st.markdown("### Per-Option Rationale")
     for idx, (opt_text, rationale) in enumerate(
         zip(question.options, question.rationales, strict=True)
     ):
@@ -105,20 +127,32 @@ def render_rationales(
         is_opt_correct = idx in correct_set
         is_opt_selected = idx in selected_set
 
-        badges: list[str] = []
-        if is_opt_correct:
-            badges.append("CORRECT")
-        if is_opt_selected:
-            badges.append("YOUR CHOICE")
+        card_cls = ""
+        badge_cls = "badge-neutral"
+        if is_opt_correct and is_opt_selected:
+            card_cls = "is-correct"
+            badge_cls = "badge-correct"
+            badge_text = "Correct · Your Choice"
+        elif is_opt_correct:
+            card_cls = "is-correct"
+            badge_cls = "badge-correct"
+            badge_text = "Correct"
+        elif is_opt_selected:
+            card_cls = "is-wrong-choice"
+            badge_cls = "badge-wrong"
+            badge_text = "Your Choice"
+        else:
+            badge_text = "Distractor"
 
-        badge_str = f" [{' | '.join(badges)}]" if badges else ""
-        header = f"**{letter}.** {opt_text}{badge_str}"
-
-        with st.container(border=True):
-            if is_opt_correct:
-                st.markdown(f":green[{header}]")
-            elif is_opt_selected:
-                st.markdown(f":red[{header}]")
-            else:
-                st.markdown(header)
-            st.markdown(rationale)
+        st.markdown(
+            f"""
+            <div class="an-rationale-card {card_cls}">
+                <div class="an-rationale-header">
+                    <span>{html.escape(letter)}. {html.escape(opt_text)}</span>
+                    <span class="an-rationale-badge {badge_cls}">{badge_text}</span>
+                </div>
+                <div>{html.escape(rationale)}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )

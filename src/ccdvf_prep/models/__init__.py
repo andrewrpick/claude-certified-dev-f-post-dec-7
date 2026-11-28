@@ -3,6 +3,8 @@
 from ccdvf_prep.models.question import Difficulty, Question, QuestionBank, utc_now_iso
 from ccdvf_prep.models.session import (
     AttemptRecord,
+    NoteRecord,
+    NoteScope,
     ReviewStateRecord,
     ReviewStatus,
     SessionMode,
@@ -12,6 +14,8 @@ from ccdvf_prep.models.session import (
 __all__ = [
     "AttemptRecord",
     "Difficulty",
+    "NoteRecord",
+    "NoteScope",
     "Question",
     "QuestionBank",
     "ReviewStateRecord",

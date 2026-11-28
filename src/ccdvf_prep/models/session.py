@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 SessionMode = Literal["mock", "drill", "review"]
 ReviewStatus = Literal["active", "mastered"]
+NoteScope = Literal["general", "domain", "skill", "question"]
 
 
 class SessionRecord(BaseModel):
@@ -44,3 +45,16 @@ class ReviewStateRecord(BaseModel):
     last_seen_at: str | None = None
     next_due_at: str | None = None
     status: ReviewStatus = "active"
+
+
+class NoteRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    scope_type: NoteScope = "general"
+    domain: str | None = None
+    skill: str | None = None
+    question_id: str | None = None
+    title: str
+    body_md: str
+    updated_at: str

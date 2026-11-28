@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TAXONOMY_PATH = REPO_ROOT / "data" / "taxonomy.yaml"
 DEFAULT_DB_PATH = REPO_ROOT / "ccdvf_prep.db"
 DEFAULT_SEED_BANK_DIR = REPO_ROOT / "data" / "banks" / "seed_v1"
+DEFAULT_NOTES_DIR = REPO_ROOT / "data" / "notes"
 
 TOTAL_ITEMS = 70
 SCORED_ITEMS = 60
