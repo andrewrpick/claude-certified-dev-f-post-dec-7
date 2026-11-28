@@ -2,8 +2,8 @@
 
 Palette & typographic direction:
 - Warm alabaster canvas (#FAF9F5) and warm sand sidebar (#F0EEE6)
-- Deep warm charcoal ink (#141413) with muted stone secondary copy (#5E5D59)
-- Anthropic terracotta / clay primary accent (#C6613F / #D97757)
+- Deep warm charcoal ink (#141413) with readable stone secondary copy (#4E4D49)
+- Anthropic terracotta / clay primary accent (#C6613F)
 - Editorial serif display headings (Newsreader / Georgia) paired with crisp Inter UI
   and JetBrains Mono code/tabular telemetry
 """
@@ -13,10 +13,13 @@ from __future__ import annotations
 import html
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 import plotly.graph_objects as go
 import streamlit as st
+
+LOGO_PATH = Path(__file__).resolve().parent / "assets" / "logo.svg"
 
 COLORS = {
     "canvas": "#FAF9F5",
@@ -24,24 +27,24 @@ COLORS = {
     "surface": "#FFFFFF",
     "code_bg": "#F3F1E8",
     "ink_primary": "#141413",
-    "ink_secondary": "#5E5D59",
-    "ink_muted": "#87867F",
+    "ink_secondary": "#4E4D49",
+    "ink_muted": "#6E6D68",
     "border": "#E5E2D8",
     "border_strong": "#CFCBC0",
     "clay": "#C6613F",
     "clay_hover": "#B05232",
     "clay_bright": "#D97757",
     "clay_soft": "#F8EDE8",
-    "success": "#2A6F4E",
+    "success": "#246445",
     "success_bg": "#EEF6F1",
     "success_border": "#C5E0D2",
-    "warning": "#A15C18",
+    "warning": "#945212",
     "warning_bg": "#FCF5EA",
     "warning_border": "#EBD4B4",
-    "error": "#B53D37",
+    "error": "#A8352F",
     "error_bg": "#FBEFEE",
     "error_border": "#EBC9C7",
-    "slate": "#52657A",
+    "slate": "#4B5E73",
 }
 
 CalloutTone = Literal["neutral", "success", "warning", "error"]
@@ -55,6 +58,11 @@ class KpiItem:
     tone: CalloutTone = "neutral"
 
 
+def compact_html(markup: str) -> str:
+    """Strip per-line indentation so Markdown never turns HTML into an indented code block."""
+    return "".join(line.strip() for line in markup.splitlines() if line.strip())
+
+
 _ANTHROPIC_CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap');
@@ -65,20 +73,20 @@ _ANTHROPIC_CSS = """
     --an-surface: #FFFFFF;
     --an-code-bg: #F3F1E8;
     --an-ink: #141413;
-    --an-ink-2: #5E5D59;
-    --an-ink-3: #87867F;
+    --an-ink-2: #4E4D49;
+    --an-ink-3: #6E6D68;
     --an-border: #E5E2D8;
     --an-border-strong: #CFCBC0;
     --an-clay: #C6613F;
     --an-clay-hover: #B05232;
     --an-clay-soft: #F8EDE8;
-    --an-success: #2A6F4E;
+    --an-success: #246445;
     --an-success-bg: #EEF6F1;
     --an-success-border: #C5E0D2;
-    --an-warn: #A15C18;
+    --an-warn: #945212;
     --an-warn-bg: #FCF5EA;
     --an-warn-border: #EBD4B4;
-    --an-error: #B53D37;
+    --an-error: #A8352F;
     --an-error-bg: #FBEFEE;
     --an-error-border: #EBC9C7;
     --an-font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
@@ -89,35 +97,37 @@ _ANTHROPIC_CSS = """
 /* Base typography & calm reading canvas */
 html, body, [class*="stAppViewContainer"] {
     font-family: var(--an-font-sans) !important;
-    color: var(--an-ink);
+    color: var(--an-ink) !important;
     -webkit-font-smoothing: antialiased;
 }
 
 .stApp {
-    background-color: var(--an-canvas);
+    background-color: var(--an-canvas) !important;
+    color: var(--an-ink) !important;
 }
 
-/* Comfortable editorial content container */
+/* Comfortable editorial content container with clearance below Streamlit top bar */
 .block-container {
     max-width: 1120px;
-    padding-top: 2.25rem !important;
+    padding-top: 3.75rem !important;
     padding-bottom: 4rem !important;
     padding-left: 2.5rem !important;
     padding-right: 2.5rem !important;
 }
 
-/* Hide noisy Streamlit chrome */
+/* Keep top bar calm and unobtrusive */
 #MainMenu { visibility: hidden; }
 footer { visibility: hidden; }
 header[data-testid="stHeader"] {
-    background: rgba(250, 249, 245, 0.86);
+    background: rgba(250, 249, 245, 0.92) !important;
     backdrop-filter: blur(8px);
+    color: var(--an-ink) !important;
 }
 
 /* Editorial serif headings with refined tracking */
 h1, h2, h3, .an-serif {
     font-family: var(--an-font-serif) !important;
-    color: var(--an-ink);
+    color: var(--an-ink) !important;
     letter-spacing: -0.02em;
 }
 
@@ -142,18 +152,30 @@ h3 {
     line-height: 1.3 !important;
 }
 
-/* Body & Markdown prose legibility */
+/* Body, captions, labels, and Markdown prose legibility */
+.stMarkdown p, .stMarkdown li, .stMarkdown span {
+    color: var(--an-ink);
+}
+
 .stMarkdown p, .stMarkdown li {
     font-size: 0.965rem;
     line-height: 1.66;
-    color: var(--an-ink);
+}
+
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
+    color: var(--an-ink-2) !important;
+    font-size: 0.85rem !important;
+}
+
+label, [data-testid="stWidgetLabel"], [data-testid="stWidgetLabel"] p {
+    color: var(--an-ink) !important;
 }
 
 .stMarkdown code {
     font-family: var(--an-font-mono) !important;
     font-size: 0.86em !important;
     background-color: var(--an-code-bg) !important;
-    color: #2A2926 !important;
+    color: #262522 !important;
     padding: 0.14rem 0.38rem !important;
     border-radius: 5px !important;
     border: 1px solid #E8E4D8;
@@ -205,85 +227,88 @@ h3 {
 .stMarkdown td {
     padding: 0.65rem 0.9rem;
     border-bottom: 1px solid #EFECE3;
+    color: var(--an-ink);
     vertical-align: top;
 }
 
-/* Sidebar styling — warm Anthropic sand */
+/* Sidebar — warm Anthropic sand with explicit high-contrast ink */
 section[data-testid="stSidebar"] {
     background-color: var(--an-subtle) !important;
     border-right: 1px solid var(--an-border) !important;
+    color: var(--an-ink) !important;
 }
 
 section[data-testid="stSidebar"] [data-testid="stSidebarNavSeparator"] {
     border-color: var(--an-border) !important;
 }
 
-section[data-testid="stSidebar"] [data-testid="stNavSectionHeader"] {
+section[data-testid="stSidebar"] [data-testid="stNavSectionHeader"],
+section[data-testid="stSidebar"] [data-testid="stNavSectionHeader"] span {
     font-size: 0.72rem !important;
     font-weight: 600 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.08em !important;
     color: var(--an-ink-3) !important;
-    padding-top: 0.75rem !important;
+    padding-top: 0.65rem !important;
+}
+
+section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"],
+section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"] span,
+section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"] p {
+    color: #3B3A37 !important;
+    font-size: 0.92rem !important;
+    font-weight: 500 !important;
 }
 
 section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"] {
     border-radius: 8px !important;
-    padding: 0.45rem 0.7rem !important;
+    padding: 0.45rem 0.75rem !important;
     margin: 0.1rem 0 !important;
     transition: background-color 140ms ease, color 140ms ease;
 }
 
 section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"]:hover {
-    background-color: rgba(20, 20, 19, 0.05) !important;
+    background-color: rgba(20, 20, 19, 0.06) !important;
+}
+
+section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"]:hover span {
+    color: var(--an-ink) !important;
 }
 
 section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current="page"] {
     background-color: var(--an-surface) !important;
     box-shadow: 0 1px 2px rgba(20, 20, 19, 0.06);
     border: 1px solid var(--an-border);
+}
+
+section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current="page"] span {
+    color: var(--an-ink) !important;
     font-weight: 600 !important;
 }
 
-/* Sidebar brand header */
-.an-brand {
-    display: flex;
-    align-items: center;
-    gap: 0.7rem;
-    padding: 0.35rem 0.25rem 0.9rem 0.25rem;
-    margin-bottom: 0.5rem;
-    border-bottom: 1px solid var(--an-border);
-}
-
-.an-brand-title {
-    font-family: var(--an-font-serif);
-    font-size: 1.25rem;
-    font-weight: 500;
-    color: var(--an-ink);
-    line-height: 1.15;
-    letter-spacing: -0.02em;
-}
-
-.an-brand-sub {
-    font-size: 0.75rem;
-    color: var(--an-ink-2);
-    margin-top: 0.15rem;
-}
-
 .an-sidebar-footer {
-    margin-top: 1.5rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid var(--an-border);
-    font-size: 0.76rem;
+    margin-top: 1.25rem;
+    padding: 0.85rem 0.9rem;
+    border: 1px solid var(--an-border);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.65);
+    font-size: 0.78rem;
     color: var(--an-ink-2);
-    line-height: 1.55;
+    line-height: 1.65;
+}
+
+.an-sidebar-footer strong {
+    color: var(--an-ink);
+    font-weight: 600;
 }
 
 .an-sidebar-footer code {
     font-family: var(--an-font-mono);
-    font-size: 0.72rem;
-    background: rgba(20, 20, 19, 0.05);
-    padding: 0.1rem 0.3rem;
+    font-size: 0.74rem;
+    color: var(--an-ink);
+    background: var(--an-subtle);
+    border: 1px solid var(--an-border);
+    padding: 0.08rem 0.32rem;
     border-radius: 4px;
 }
 
@@ -300,7 +325,7 @@ section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current=
     text-transform: uppercase;
     letter-spacing: 0.09em;
     color: var(--an-clay);
-    margin-bottom: 0.35rem;
+    margin-bottom: 0.4rem;
 }
 
 .an-page-title {
@@ -308,7 +333,7 @@ section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current=
     font-size: 2.25rem;
     font-weight: 500;
     color: var(--an-ink);
-    line-height: 1.16;
+    line-height: 1.18;
     letter-spacing: -0.025em;
     margin: 0;
 }
@@ -324,9 +349,15 @@ section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current=
 /* Editorial KPI strip */
 .an-kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.9rem;
-    margin: 0.25rem 0 1.4rem 0;
+    margin: 0.25rem 0 1.5rem 0;
+}
+
+@media (max-width: 900px) {
+    .an-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .an-kpi-card {
@@ -343,7 +374,7 @@ section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current=
 }
 
 .an-kpi-label {
-    font-size: 0.74rem;
+    font-size: 0.73rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.07em;
@@ -353,7 +384,7 @@ section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current=
 
 .an-kpi-value {
     font-family: var(--an-font-serif);
-    font-size: 1.8rem;
+    font-size: 1.85rem;
     font-weight: 500;
     color: var(--an-ink);
     line-height: 1.15;
@@ -361,8 +392,8 @@ section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current=
 }
 
 .an-kpi-sub {
-    font-size: 0.8rem;
-    margin-top: 0.38rem;
+    font-size: 0.81rem;
+    margin-top: 0.4rem;
     color: var(--an-ink-2);
 }
 
@@ -422,6 +453,11 @@ section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current=
     box-shadow: 0 1px 2px rgba(198, 97, 63, 0.22);
 }
 
+.stButton > button[kind="primary"] p,
+.stButton > button[kind="primary"] span {
+    color: #FFFFFF !important;
+}
+
 .stButton > button[kind="primary"]:hover {
     background-color: var(--an-clay-hover) !important;
     border-color: var(--an-clay-hover) !important;
@@ -433,33 +469,16 @@ section[data-testid="stSidebar"] a[data-testid="stSidebarNavLink"][aria-current=
     color: var(--an-ink) !important;
 }
 
+.stButton > button[kind="secondary"] p,
+.stButton > button[kind="secondary"] span,
+.stDownloadButton > button p,
+.stDownloadButton > button span {
+    color: var(--an-ink) !important;
+}
+
 .stButton > button[kind="secondary"]:hover, .stDownloadButton > button:hover {
     background-color: var(--an-subtle) !important;
     border-color: var(--an-border-strong) !important;
-}
-
-/* Native Streamlit metrics refined to match paper cards */
-div[data-testid="stMetric"] {
-    background-color: var(--an-surface);
-    border: 1px solid var(--an-border);
-    border-radius: 12px;
-    padding: 0.9rem 1.1rem;
-    box-shadow: 0 1px 2px rgba(20, 20, 19, 0.03);
-}
-
-div[data-testid="stMetric"] label[data-testid="stMetricLabel"] {
-    font-size: 0.75rem !important;
-    font-weight: 600 !important;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--an-ink-3) !important;
-}
-
-div[data-testid="stMetric"] div[data-testid="stMetricValue"] {
-    font-family: var(--an-font-serif) !important;
-    font-weight: 500 !important;
-    font-variant-numeric: tabular-nums;
-    color: var(--an-ink) !important;
 }
 
 /* Bordered containers as crisp paper cards */
@@ -496,9 +515,10 @@ details[data-testid="stExpander"] {
     border-radius: 10px !important;
 }
 
-details[data-testid="stExpander"] summary {
+details[data-testid="stExpander"] summary,
+details[data-testid="stExpander"] summary p {
     font-weight: 500;
-    color: var(--an-ink);
+    color: var(--an-ink) !important;
 }
 
 /* Question metadata breadcrumb & rationale cards */
@@ -507,7 +527,7 @@ details[data-testid="stExpander"] summary {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     color: var(--an-ink-2);
     margin-bottom: 0.85rem;
 }
@@ -533,6 +553,7 @@ details[data-testid="stExpander"] summary {
     margin-bottom: 0.65rem;
     border: 1px solid var(--an-border);
     background: var(--an-surface);
+    color: var(--an-ink);
 }
 
 .an-rationale-card.is-correct {
@@ -612,69 +633,50 @@ details[data-testid="stExpander"] summary {
     margin-top: 0.2rem;
 }
 
-/* Study guide comfortable reading column */
-.an-prose-wrap {
-    max-width: 78ch;
-}
-
 /* Progress bar terracotta accent */
 div[data-testid="stProgress"] > div > div > div > div {
     background-color: var(--an-clay) !important;
 }
 
-/* Clean dividers */
 hr {
     border-color: var(--an-border) !important;
     margin: 1.5rem 0 !important;
 }
 
-/* Radio & checkbox spacing */
 div[role="radiogroup"] label, div[data-testid="stCheckbox"] label {
     padding: 0.22rem 0.1rem;
     line-height: 1.5;
+    color: var(--an-ink) !important;
 }
 </style>
 """
 
 
 def inject_anthropic_theme() -> None:
-    """Inject Anthropic editorial typography, warm surfaces, and component styles."""
-    st.markdown(_ANTHROPIC_CSS, unsafe_allow_html=True)
+    """Inject Anthropic editorial typography, warm surfaces, and high-contrast CSS."""
+    st.html(_ANTHROPIC_CSS)
 
 
 def render_brand_sidebar() -> None:
-    """Render a minimalist Anthropic-inspired brand header and blueprint footer in the sidebar."""
-    with st.sidebar:
-        st.markdown(
-            """
-            <div class="an-brand">
-                <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-                    <rect width="28" height="28" rx="7" fill="#C6613F"/>
-                    <path d="M14 5.5V22.5M5.5 14H22.5M8 8L20 20M20 8L8 20"
-                          stroke="#FAF9F5" stroke-width="2.1" stroke-linecap="round"/>
-                </svg>
-                <div>
-                    <div class="an-brand-title">CCDV-F Prep</div>
-                    <div class="an-brand-sub">Version 1.1 · Post-Dec 7</div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    """Place the crisp SVG wordmark at the very top of the sidebar via st.logo."""
+    if LOGO_PATH.exists():
+        st.logo(str(LOGO_PATH), size="large")
 
 
 def render_sidebar_blueprint_footer() -> None:
-    """Render concise exam baseline reference at the bottom of the sidebar."""
+    """Render concise exam baseline reference below navigation in the sidebar."""
     with st.sidebar:
         st.markdown(
-            """
-            <div class="an-sidebar-footer">
-                <strong>Blueprint Baseline</strong><br/>
-                <code>70 Q</code> (60 scored + 10 unscored)<br/>
-                <code>120 min</code> · <code>≤ 103s/Q</code> pace<br/>
-                <code>720</code> pass · <code>800+</code> target
-            </div>
-            """,
+            compact_html(
+                """
+                <div class="an-sidebar-footer">
+                    <strong>Blueprint Baseline</strong><br/>
+                    <code>70 Q</code> (60 scored + 10 unscored)<br/>
+                    <code>120 min</code> · <code>≤ 103s/Q</code> pace<br/>
+                    <code>720</code> pass · <code>800+</code> target
+                </div>
+                """
+            ),
             unsafe_allow_html=True,
         )
 
@@ -688,13 +690,15 @@ def render_page_header(
     """Render an editorial serif page header with optional category eyebrow."""
     eyebrow_html = f'<div class="an-eyebrow">{html.escape(eyebrow)}</div>' if eyebrow else ""
     st.markdown(
-        f"""
-        <div class="an-page-header">
-            {eyebrow_html}
-            <h1 class="an-page-title">{html.escape(title)}</h1>
-            <div class="an-page-subtitle">{html.escape(subtitle)}</div>
-        </div>
-        """,
+        compact_html(
+            f"""
+            <div class="an-page-header">
+                {eyebrow_html}
+                <h1 class="an-page-title">{html.escape(title)}</h1>
+                <div class="an-page-subtitle">{html.escape(subtitle)}</div>
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )
 
@@ -708,15 +712,18 @@ def render_kpi_row(items: Sequence[KpiItem]) -> None:
             tone_cls = f" tone-{item.tone}" if item.tone != "neutral" else ""
             sub_html = f'<div class="an-kpi-sub{tone_cls}">{html.escape(item.subtext)}</div>'
         cards.append(
-            f"""
-            <div class="an-kpi-card">
-                <div class="an-kpi-label">{html.escape(item.label)}</div>
-                <div class="an-kpi-value">{html.escape(item.value)}</div>
-                {sub_html}
-            </div>
-            """
+            f'<div class="an-kpi-card">'
+            f'<div class="an-kpi-label">{html.escape(item.label)}</div>'
+            f'<div class="an-kpi-value">{html.escape(item.value)}</div>'
+            f"{sub_html}"
+            f"</div>"
         )
-    st.markdown(f'<div class="an-kpi-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+    grid_cols = max(1, min(4, len(items)))
+    grid_style = f"grid-template-columns: repeat({grid_cols}, minmax(0, 1fr));"
+    st.markdown(
+        f'<div class="an-kpi-grid" style="{grid_style}">{"".join(cards)}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def render_callout(
@@ -729,12 +736,14 @@ def render_callout(
     title_html = f'<div class="an-callout-title">{html.escape(title)}</div>' if title else ""
     tone_cls = f" tone-{tone}" if tone != "neutral" else ""
     st.markdown(
-        f"""
-        <div class="an-callout{tone_cls}">
-            {title_html}
-            <div>{html.escape(body)}</div>
-        </div>
-        """,
+        compact_html(
+            f"""
+            <div class="an-callout{tone_cls}">
+                {title_html}
+                <div>{html.escape(body)}</div>
+            </div>
+            """
+        ),
         unsafe_allow_html=True,
     )
 

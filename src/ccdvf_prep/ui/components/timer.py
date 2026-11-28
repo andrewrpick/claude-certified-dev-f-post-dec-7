@@ -9,6 +9,7 @@ import streamlit as st
 
 from ccdvf_prep.blueprint import TARGET_PACE_SEC, TIME_LIMIT_SEC, TOTAL_ITEMS
 from ccdvf_prep.ui.state import format_duration_mmss
+from ccdvf_prep.ui.theme import compact_html
 
 
 @st.fragment(run_every="1s")
@@ -39,21 +40,23 @@ def render_mock_countdown_timer(
     pace_display = f"{avg_pace:.1f}s / Q" if answered_count > 0 else "—"
 
     st.markdown(
-        f"""
-        <div class="an-exam-bar">
-            <div class="an-exam-pill {time_tone}">
-                <div class="an-exam-pill-label">Time Remaining</div>
-                <div class="an-exam-pill-value">{format_duration_mmss(remaining)}</div>
+        compact_html(
+            f"""
+            <div class="an-exam-bar">
+                <div class="an-exam-pill {time_tone}">
+                    <div class="an-exam-pill-label">Time Remaining</div>
+                    <div class="an-exam-pill-value">{format_duration_mmss(remaining)}</div>
+                </div>
+                <div class="an-exam-pill">
+                    <div class="an-exam-pill-label">Answered</div>
+                    <div class="an-exam-pill-value">{answered_count} / {TOTAL_ITEMS}</div>
+                </div>
+                <div class="an-exam-pill {pace_tone}">
+                    <div class="an-exam-pill-label">Current Pace (Budget ≤ {TARGET_PACE_SEC}s)</div>
+                    <div class="an-exam-pill-value">{pace_display}</div>
+                </div>
             </div>
-            <div class="an-exam-pill">
-                <div class="an-exam-pill-label">Answered</div>
-                <div class="an-exam-pill-value">{answered_count} / {TOTAL_ITEMS}</div>
-            </div>
-            <div class="an-exam-pill {pace_tone}">
-                <div class="an-exam-pill-label">Current Pace (Budget ≤ {TARGET_PACE_SEC}s)</div>
-                <div class="an-exam-pill-value">{pace_display}</div>
-            </div>
-        </div>
-        """,
+            """
+        ),
         unsafe_allow_html=True,
     )

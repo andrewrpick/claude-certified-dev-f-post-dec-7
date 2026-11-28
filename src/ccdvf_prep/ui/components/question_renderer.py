@@ -10,7 +10,7 @@ import streamlit as st
 from ccdvf_prep.blueprint import get_domain_map, get_domain_skills_map
 from ccdvf_prep.models import Question
 from ccdvf_prep.ui.state import option_letter
-from ccdvf_prep.ui.theme import render_callout
+from ccdvf_prep.ui.theme import compact_html, render_callout
 
 
 def render_question_content(
@@ -25,16 +25,18 @@ def render_question_content(
         domain_name = domains[question.domain].name
         skill_name = skills[question.domain][question.skill].name
         st.markdown(
-            f"""
-            <div class="an-meta-strip">
-                <span class="an-meta-tag">{html.escape(domain_name)}</span>
-                <span>{html.escape(skill_name)}</span>
-                <span>·</span>
-                <span>{html.escape(question.difficulty.title())}</span>
-                <span>·</span>
-                <span class="an-meta-id">{html.escape(question.id)}</span>
-            </div>
-            """,
+            compact_html(
+                f"""
+                <div class="an-meta-strip">
+                    <span class="an-meta-tag">{html.escape(domain_name)}</span>
+                    <span>{html.escape(skill_name)}</span>
+                    <span>·</span>
+                    <span>{html.escape(question.difficulty.title())}</span>
+                    <span>·</span>
+                    <span class="an-meta-id">{html.escape(question.id)}</span>
+                </div>
+                """
+            ),
             unsafe_allow_html=True,
         )
 
@@ -145,14 +147,16 @@ def render_rationales(
             badge_text = "Distractor"
 
         st.markdown(
-            f"""
-            <div class="an-rationale-card {card_cls}">
-                <div class="an-rationale-header">
-                    <span>{html.escape(letter)}. {html.escape(opt_text)}</span>
-                    <span class="an-rationale-badge {badge_cls}">{badge_text}</span>
+            compact_html(
+                f"""
+                <div class="an-rationale-card {card_cls}">
+                    <div class="an-rationale-header">
+                        <span>{html.escape(letter)}. {html.escape(opt_text)}</span>
+                        <span class="an-rationale-badge {badge_cls}">{badge_text}</span>
+                    </div>
+                    <div>{html.escape(rationale)}</div>
                 </div>
-                <div>{html.escape(rationale)}</div>
-            </div>
-            """,
+                """
+            ),
             unsafe_allow_html=True,
         )

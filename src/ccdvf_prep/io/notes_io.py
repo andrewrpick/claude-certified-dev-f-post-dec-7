@@ -94,12 +94,13 @@ def load_study_guide_file(path: Path) -> StudyGuide:
     summary = str(meta.get("summary") or "").strip()
 
     skill_sections = _extract_skill_sections(body, domain=domain, source_path=path)
+    clean_body = re.sub(r"\n{3,}", "\n\n", _MARKER_RE.sub("", body)).strip()
     return StudyGuide(
         slug=path.stem,
         title=title,
         domain=domain,
         summary=summary,
-        body_md=body,
+        body_md=clean_body,
         skill_sections=skill_sections,
         source_path=path,
     )

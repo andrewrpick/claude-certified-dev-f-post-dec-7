@@ -126,6 +126,8 @@ def test_bundled_study_guides_cover_all_8_domains_and_24_skills() -> None:
     for domain in load_taxonomy():
         guide = get_domain_study_guide(domain.id, DEFAULT_NOTES_DIR)
         assert guide is not None, f"Missing study guide for domain {domain.id}"
+        assert "<!-- skill:" not in guide.body_md
+        assert "<!-- section:" not in guide.body_md
         for skill in domain.skills:
             section = get_skill_study_section(domain.id, skill.id, DEFAULT_NOTES_DIR)
             assert section is not None, f"Missing skill section for {domain.id}.{skill.id}"
