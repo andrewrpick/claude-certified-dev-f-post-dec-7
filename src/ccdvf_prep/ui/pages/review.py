@@ -101,7 +101,7 @@ def _render_queue_overview() -> None:
             }
             for p in priorities
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -203,7 +203,7 @@ def render_review_page() -> None:
                 "Submit Answer",
                 type="primary",
                 disabled=not can_submit,
-                use_container_width=True,
+                width="stretch",
             ):
                 elapsed = max(0.0, time.monotonic() - state["question_started_monotonic"])
                 is_correct = grade_response(question, selected)
@@ -252,7 +252,7 @@ def render_review_page() -> None:
                 )
                 st.rerun()
         with col_quit:
-            if st.button("End Early", use_container_width=True):
+            if st.button("End Early", width="stretch"):
                 complete_session(conn, state["session_id"], completed_at=utc_now_iso())
                 state["finished"] = True
                 st.rerun()
@@ -271,7 +271,7 @@ def render_review_page() -> None:
         if st.button(
             "Finish Review" if is_last else "Next Review Item",
             type="primary",
-            use_container_width=True,
+            width="stretch",
         ):
             if is_last:
                 complete_session(conn, state["session_id"], completed_at=utc_now_iso())

@@ -157,7 +157,7 @@ def _render_pre_exam() -> None:
             }
             for ds in readiness.domain_status
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -245,7 +245,7 @@ def _render_results(state: dict) -> None:
             }
             for d in evaluation.domain_breakdown
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -356,15 +356,15 @@ def render_simulator_page() -> None:
         st.divider()
         b_prev, b_next, b_submit = st.columns([1, 1, 1.5])
         with b_prev:
-            if st.button("Previous", disabled=idx == 0, use_container_width=True):
+            if st.button("Previous", disabled=idx == 0, width="stretch"):
                 _jump_to(idx - 1)
                 st.rerun()
         with b_next:
-            if st.button("Next", disabled=idx + 1 >= len(items), use_container_width=True):
+            if st.button("Next", disabled=idx + 1 >= len(items), width="stretch"):
                 _jump_to(idx + 1)
                 st.rerun()
         with b_submit:
-            if st.button("Submit Exam", type="primary", use_container_width=True):
+            if st.button("Submit Exam", type="primary", width="stretch"):
                 state["confirm_submit"] = True
 
         if state.get("confirm_submit"):
@@ -384,11 +384,11 @@ def render_simulator_page() -> None:
                 )
             c_yes, c_no = st.columns(2)
             with c_yes:
-                if st.button("Confirm Final Submit", type="primary", use_container_width=True):
+                if st.button("Confirm Final Submit", type="primary", width="stretch"):
                     _submit_mock_exam(state, auto_submitted=False)
                     st.rerun()
             with c_no:
-                if st.button("Cancel", use_container_width=True):
+                if st.button("Cancel", width="stretch"):
                     state["confirm_submit"] = False
                     st.rerun()
 

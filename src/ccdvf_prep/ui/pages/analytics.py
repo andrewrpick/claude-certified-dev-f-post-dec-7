@@ -93,7 +93,7 @@ def render_analytics_page() -> None:
             margin={"l": 45, "r": 25, "t": 24, "b": 45},
         )
         with st.container(border=True):
-            st.plotly_chart(fig_trend, use_container_width=True)
+            st.plotly_chart(fig_trend, width="stretch")
     else:
         render_callout(
             "Complete at least one Full Exam Simulator run to populate your scaled score trend.",
@@ -121,7 +121,7 @@ def render_analytics_page() -> None:
         }
         for row in heatmap
     ]
-    st.dataframe(table_rows, use_container_width=True, hide_index=True)
+    st.dataframe(table_rows, width="stretch", hide_index=True)
 
     if attempted_domains:
         sorted_by_gap = sorted(
@@ -150,7 +150,7 @@ def render_analytics_page() -> None:
             margin={"l": 20, "r": 25, "t": 20, "b": 45},
         )
         with st.container(border=True):
-            st.plotly_chart(fig_gap, use_container_width=True)
+            st.plotly_chart(fig_gap, width="stretch")
     else:
         render_callout("No attempts recorded in this scope yet.", tone="neutral")
 
@@ -216,6 +216,6 @@ def render_analytics_page() -> None:
             margin={"l": 45, "r": 25, "t": 32, "b": 85},
         )
         with st.container(border=True):
-            st.plotly_chart(fig_pace, use_container_width=True)
+            st.plotly_chart(fig_pace, width="stretch")
     else:
         render_callout("Complete at least one question to view pacing telemetry.", tone="neutral")

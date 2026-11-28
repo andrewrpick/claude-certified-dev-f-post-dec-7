@@ -56,7 +56,7 @@ def render_navigator_grid(
                     label,
                     key=f"sim_nav_btn_{idx}",
                     type=btn_type,
-                    use_container_width=True,
+                    width="stretch",
                 ):
                     on_select(idx)
                     st.rerun()

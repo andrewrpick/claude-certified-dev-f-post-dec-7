@@ -147,7 +147,7 @@ def _render_summary(state: dict) -> None:
             }
             for r in results
         ],
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -213,7 +213,7 @@ def render_drill_page() -> None:
                 "Submit & Reveal Rationale",
                 type="primary",
                 disabled=not can_submit,
-                use_container_width=True,
+                width="stretch",
             ):
                 elapsed = max(0.0, time.monotonic() - state["question_started_monotonic"])
                 is_correct = grade_response(question, selected)
@@ -251,7 +251,7 @@ def render_drill_page() -> None:
                 )
                 st.rerun()
         with col_quit:
-            if st.button("End Early", use_container_width=True):
+            if st.button("End Early", width="stretch"):
                 complete_session(conn, state["session_id"], completed_at=utc_now_iso())
                 state["finished"] = True
                 st.rerun()
@@ -279,7 +279,7 @@ def render_drill_page() -> None:
         with col_next:
             is_last = idx + 1 >= len(questions)
             btn_label = "Finish Drill" if is_last else "Next Question"
-            if st.button(btn_label, type="primary", use_container_width=True):
+            if st.button(btn_label, type="primary", width="stretch"):
                 if is_last:
                     complete_session(conn, state["session_id"], completed_at=utc_now_iso())
                     state["finished"] = True

@@ -266,7 +266,7 @@ def _render_personal_notes_tab() -> None:
                         "Save Changes",
                         key=f"edit_save_{note.id}",
                         type="primary",
-                        use_container_width=True,
+                        width="stretch",
                     ):
                         if not edit_title.strip() or not edit_body.strip():
                             st.warning("Title and content cannot be empty.")
@@ -290,7 +290,7 @@ def _render_personal_notes_tab() -> None:
                     if st.button(
                         "Delete",
                         key=f"edit_del_{note.id}",
-                        use_container_width=True,
+                        width="stretch",
                     ):
                         delete_note(conn, note.id)
                         st.toast("Note deleted.")

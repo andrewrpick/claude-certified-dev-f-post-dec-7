@@ -111,16 +111,12 @@ def render_home_page() -> None:
     with p1, st.container(border=True):
         st.markdown("**Study Guides**")
         st.caption(f"{len(guides)} domain guides covering all 24 skills plus personal notes.")
-        if "notes" in nav_pages and st.button(
-            "Read Guides", key="home_go_notes", use_container_width=True
-        ):
+        if "notes" in nav_pages and st.button("Read Guides", key="home_go_notes", width="stretch"):
             st.switch_page(nav_pages["notes"])
     with p2, st.container(border=True):
         st.markdown("**Domain & Skill Drill**")
         st.caption("5, 10, or 20 questions with instant rationales and paused review timing.")
-        if "drill" in nav_pages and st.button(
-            "Start Drill", key="home_go_drill", use_container_width=True
-        ):
+        if "drill" in nav_pages and st.button("Start Drill", key="home_go_drill", width="stretch"):
             st.switch_page(nav_pages["drill"])
     with p3, st.container(border=True):
         st.markdown("**Full Exam Simulator**")
@@ -129,14 +125,14 @@ def render_home_page() -> None:
             f"{TIME_LIMIT_SEC // 60} min."
         )
         if "simulator" in nav_pages and st.button(
-            "Open Simulator", key="home_go_sim", type="primary", use_container_width=True
+            "Open Simulator", key="home_go_sim", type="primary", width="stretch"
         ):
             st.switch_page(nav_pages["simulator"])
     with p4, st.container(border=True):
         st.markdown("**Weak-Spot Review**")
         st.caption("Ordered by Weight × Error Rate; 2 separate sessions to master.")
         if "review" in nav_pages and st.button(
-            "Review Weak Spots", key="home_go_review", use_container_width=True
+            "Review Weak Spots", key="home_go_review", width="stretch"
         ):
             st.switch_page(nav_pages["review"])
 
@@ -160,4 +156,4 @@ def render_home_page() -> None:
                 "Skills": len(d.skills),
             }
         )
-    st.dataframe(rows, use_container_width=True, hide_index=True)
+    st.dataframe(rows, width="stretch", hide_index=True)

@@ -41,7 +41,7 @@ def render_bank_page() -> None:
                 f"Load all validated post-Dec 7 seed files from `{seed_rel}` "
                 "(idempotent upsert by question ID)."
             )
-            if st.button("Import Starter Bank", type="primary", use_container_width=True):
+            if st.button("Import Starter Bank", type="primary", width="stretch"):
                 try:
                     summary = import_bank_directory(conn, DEFAULT_SEED_BANK_DIR)
                 except (BankValidationError, FileNotFoundError) as exc:
@@ -65,7 +65,7 @@ def render_bank_page() -> None:
             type=["json", "yaml", "yml"],
         )
         if uploaded is not None and st.button(
-            "Validate & Import File", type="primary", use_container_width=True
+            "Validate & Import File", type="primary", width="stretch"
         ):
             try:
                 fmt = detect_format(uploaded.name)
@@ -119,7 +119,7 @@ def render_bank_page() -> None:
                 }
                 for d in taxonomy
             ],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
@@ -145,7 +145,7 @@ def render_bank_page() -> None:
             data=export_question_bank_json(conn),
             file_name="ccdvf_question_bank.json",
             mime="application/json",
-            use_container_width=True,
+            width="stretch",
         )
     with c_exp2:
         st.download_button(
@@ -153,5 +153,5 @@ def render_bank_page() -> None:
             data=export_full_backup_json(conn),
             file_name="ccdvf_full_backup.json",
             mime="application/json",
-            use_container_width=True,
+            width="stretch",
         )

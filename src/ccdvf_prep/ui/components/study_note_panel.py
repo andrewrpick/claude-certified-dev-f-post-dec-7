@@ -51,7 +51,7 @@ def render_related_study_note_panel(
                 "Save Note",
                 key=f"{key_prefix}_qnote_save",
                 type="primary",
-                use_container_width=True,
+                width="stretch",
             ):
                 if not body.strip():
                     st.warning("Enter note text before saving (or delete the existing note).")
@@ -78,7 +78,7 @@ def render_related_study_note_panel(
             if existing is not None and st.button(
                 "Delete Note",
                 key=f"{key_prefix}_qnote_del",
-                use_container_width=True,
+                width="stretch",
             ):
                 delete_note(conn, existing.id)
                 st.toast("Personal note deleted.")
