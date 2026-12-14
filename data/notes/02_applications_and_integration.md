@@ -20,7 +20,8 @@ The Messages API (`/v1/messages`) is **completely stateless**. Every request mus
 Key payload invariants:
 - **Multimodal & structured content:** Whenever a turn mixes modalities (e.g., an image or document plus text) or tool/thinking blocks, `content` must be a **list of typed content blocks** (`{"type": "image", "source": ...}`, `{"type": "text", "text": ...}`), not a bare string or flat dict.
 - **Extended thinking across tool-use turns:** When extended thinking is enabled during a tool-use loop, you must pass the assistant's `thinking` (and `redacted_thinking`) blocks back **completely unmodified**, including their cryptographic `signature`, alongside the `tool_use` blocks in the next request. Dropping or editing them breaks reasoning continuity or fails validation.
-- **Assistant prefill caveat:** Prefilling an assistant message fails with HTTP `400 invalid_request_error` if it ends with trailing whitespace (e.g., `"<answer> "`). On modern Claude models, prefer structured outputs or tool schemas over assistant prefill.
+- **Assistant prefill is gone on current models:** A request whose last message is an `assistant` turn (prefill) returns HTTP `400` on current models (Claude Opus 5.5, Sonnet 5.5, Haiku 5.5, and the 4.6+ family). On older models it also failed when the prefill ended with trailing whitespace. Use a system instruction or structured outputs (`output_config.format`) for format control.
+- **Vision:** Send images as `image` content blocks (base64 `source` without a `data:` prefix, a URL, or a Files API `file_id`). Images above the size limit are downscaled before the model sees them, so small text in a large screenshot loses detail: crop or tile the region of interest.
 
 ### Why Stream (`stream=True`)?
 1. **Lower perceived latency (TTFT):** Users see tokens immediately instead of waiting for the entire completion.
@@ -55,7 +56,7 @@ output_tokens = 0
 tool_json_buffers: dict[int, list[str]] = {}
 
 with client.messages.stream(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     max_tokens=2048,
     system="You are a concise incident analyst.",
     messages=history,
@@ -110,8 +111,9 @@ with client.messages.stream(
 When an application runs repeated queries against the same large document (e.g., 25 extraction calls against an 18 MB PDF contract), base64-encoding the file into every Messages API request wastes upload bandwidth, increases latency, and risks hitting the per-request HTTP payload ceiling.
 
 - **Pattern:** Upload once via the Files API to get a `file_id`, then reference `{"type": "file", "file_id": file_id}` across all Messages API calls.
-- **Beta header requirement:** Files API calls and `file_id` references require passing the `files-api` beta header (e.g., `client.beta.messages.create(..., betas=["files-api-2025-04-14"])` and `client.beta.files.*`). Omitting it triggers HTTP `400`.
-- **Lifecycle & compliance hygiene:** Uploaded files persist in your workspace until explicitly deleted. For sensitive customer documents (tax forms, PII, contracts), delete files in a `finally` block (`client.beta.files.delete(file_id)`) **and** run a periodic cleanup sweep for orphaned files from crashed workers.
+- **Out of beta:** The Files API is generally available: use `client.files.*` and reference `file_id` in a normal `client.messages.create()` call, with no beta header. (Older material shows `client.beta.files` and a `files-api-2025-04-14` header; that is stale.)
+- **Workspace scope:** A file belongs to the workspace of the API key that uploaded it. A key from another workspace gets a not-found error for that `file_id`.
+- **Lifecycle & compliance hygiene:** Uploaded files persist in your workspace until explicitly deleted. For sensitive customer documents (tax forms, PII, contracts), delete files in a `finally` block (`client.files.delete(file_id)`) **and** run a periodic cleanup sweep for orphaned files from crashed workers.
 
 ### Message Batches API vs. Real-Time Messages API
 
@@ -243,6 +245,45 @@ def call_with_resilience(**kwargs):
 
 ---
 
+<!-- skill: application_boundary_and_surface_behavior -->
+
+## 4. Application Boundary and Surface Behavior
+
+The exam asks what crosses the boundary between your application and Claude, and how Claude gets its instructions on each surface.
+
+- **The Messages API is stateless.** Your server stores and resends history. Key that history on the server from the **authenticated user and tenant**, never from a client-supplied session ID alone. A wrong key leaks one user's data into another user's chat, and no prompt rule can undo data that the app already sent.
+- **Send only what the task needs (data minimization).** Select fields on the server before you build the prompt. A system-prompt rule such as "do not mention the tax ID" controls only the output; the data has still crossed the boundary. Encoding (base64) is not protection.
+- **Instructions differ by surface.**
+  - Raw Messages API: the model sees only the request (`system`, `messages`, `tools`). It never reads `CLAUDE.md` or any repository file.
+  - Claude Code: loads `CLAUDE.md` files, `.claude/rules/`, and `settings.json` from the project and the user.
+  - Agent SDK: loads project settings and `CLAUDE.md` only when configured to load them (setting sources).
+  - Operator rules go in `system` (or a mid-conversation `system` message on models that support it), not mixed into user text.
+- **Schema and session decisions:** decide where state lives (client, server cache, database), how long it lives, and which schema the app enforces on outputs that cross back into your systems.
+- **Exam Trap:** "Add a system prompt rule" is the wrong answer when the defect is in what the application sends.
+
+---
+
+<!-- skill: configuration_and_sdlc_integration -->
+
+## 5. Configuration and SDLC Integration
+
+| Artifact | What it controls | Key point |
+| :--- | :--- | :--- |
+| `CLAUDE.md` (project, user, nested) | Advisory instructions for Claude Code | Committed project file is shared; never holds permission rules |
+| `.claude/settings.json` | Shared permissions, hooks, env for Claude Code | Committed; CI checkouts get it |
+| `.claude/settings.local.json` | One developer's overrides | Gitignored; **CI does not have it** |
+| Managed settings | Organization policy | Cannot be overridden |
+| Model ID in config | Which model runs | **Pin one explicit ID** in versioned config shared by all environments |
+| Prompt files | Behavior | Keep in version control with a version ID; log the version with each request |
+| Plugins | Bundled commands, agents, hooks, Skills, MCP servers | Versioned; installed from a marketplace; declare dependencies |
+
+- **Pin, test, then ship:** change a model ID or a prompt only in a PR that runs the regression evals. Environments that read different model IDs drift silently.
+- **CI with `claude -p`:** use a dedicated CI key from a separate workspace (own spend limit), store it in the CI secret store, scope tools with `--allowedTools` and committed settings, and never use `--dangerously-skip-permissions` on a shared runner with real credentials.
+- **Assess each change by environment:** ask which layer the change is in (local, project, user, managed) and which environments read that layer.
+- **Exam Trap:** "Works on my laptop, denied in CI" usually means the rule is in `settings.local.json`.
+
+---
+
 <!-- section: exam_traps -->
 
 ## Quick-Review Cheat Sheet & Common Exam Traps
@@ -254,7 +295,7 @@ def call_with_resilience(**kwargs):
 | Stream fails after HTTP `200 OK` | Handle mid-stream `event: error` frames; discard/mark partial text | Assume `200 OK` guarantees complete stream |
 | `input_json_delta` crashes `JSON.parse` | Buffer `partial_json` per block index; parse on `content_block_stop` | Parse each `partial_json` chunk incrementally |
 | Extended thinking + tool loop | Preserve unmodified `thinking` / `redacted_thinking` + `signature` | Strip `thinking` blocks to save tokens |
-| Same 18 MB PDF queried 25 times | Upload once via Files API (`betas=["files-api-..."]`), pass `file_id`, delete in `finally` | Re-send base64 PDF on each call |
+| Same 18 MB PDF queried 25 times | Upload once via Files API (no beta header), pass `file_id`, delete in `finally` | Re-send base64 PDF on each call |
 | 150,000 batch items / email `custom_id` | Chunk to `<= 100,000` reqs & `<= 256 MB`; use `^[a-zA-Z0-9_-]{1,64}$` | Submit all 150K at once; correlate by array index |
 | Batch results 35 days later return `404` | Retention is **29 days** from creation; persist JSONL to S3/DB immediately | Retry with a fresh API key |
 | HTTP `413` vs. HTTP `400` size failure | `413` = raw HTTP byte limit (32 MB); `400` = token context-window overflow | Treat both as retryable transient errors |

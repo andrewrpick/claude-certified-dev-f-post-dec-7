@@ -10,9 +10,9 @@ See [`docs/PRD.md`](docs/PRD.md) for the product specification and [`AGENTS.md`]
 
 - **Total Items:** 70 (`60` scored across 8 weighted domains + `10` unidentified unscored shuffled in)
 - **Time Limit:** 120 minutes (`103` sec/question average; goal `< 95s/Q`)
-- **Passing Score:** `720 / 1,000` (`100–1,000` simulated scaled score calculated strictly from the 60 scored items; readiness goal `800+`)
-- **Skill Coverage:** 24 task-oriented skills across 8 weighted domains ([`data/taxonomy.yaml`](data/taxonomy.yaml))
-- **Bundled Seed Bank:** 210 validated scenario/code/trace questions in [`data/banks/seed_v1/`](data/banks/seed_v1/) (enough for **3 non-overlapping full mocks**)
+- **Passing Score:** `720 / 1,000`. The app shows an **estimated** scaled score (`100–1,000`) from the 60 scored items with a linear mapping, so `720` ≈ 42/60 correct. Anthropic does not publish its conversion, so treat scores near `720` as borderline; readiness goal `800+`.
+- **Skill Coverage:** the 24 official skills of the CCDV-F Exam Guide v1.1, in 8 weighted domains with official numbering ([`data/taxonomy.yaml`](data/taxonomy.yaml))
+- **Bundled Seed Bank:** 236 validated scenario/code/trace questions in [`data/banks/seed_v1/`](data/banks/seed_v1/), including the 3 official sample questions (source `official-sample`). The mock sampler uses items you have not seen in an earlier mock first, so **3 full mocks have no shared items**; from the 4th mock on, items repeat and the simulator warns you. A regression test keeps the correct option from being predictable by its length.
 - **Built-in Study Guides & Notes:** 8 domain study guides covering all 24 skills in [`data/notes/`](data/notes/) (readable/searchable in-app or in VS Code/Obsidian), plus personal and per-question Markdown notes stored in SQLite
 
 ---
@@ -51,7 +51,7 @@ Your browser will open automatically (default `http://localhost:8501`).
 
 ### 3. Recommended Study Workflow
 
-1. **First Launch:** On **Overview** (or **Question Bank**), click **Import Starter Bank** to load all 210 validated post-Dec 7 questions into your local SQLite database.
+1. **First Launch:** On **Overview** (or **Question Bank**), click **Import Starter Bank** to load all 236 validated post-Dec 7 questions into your local SQLite database.
 2. **Read & Annotate Study Guides:**
    - Open **Study Guide & Notes** to read through the 8 post-Dec 7 domain guides (or search across all guides and drop your own extra `.md` files into `data/notes/`).
    - Capture personal Markdown notes in the **My Personal Notes** tab or directly on any question after revealing answers in Drill, Weak-Spot Review, or Post-Mock Review.
@@ -81,7 +81,7 @@ uv run ccdvf-seed --domain eval_testing_and_debugging --count 5 --dry-run
 # Generate validated draft questions for review
 uv run ccdvf-seed \
   --domain eval_testing_and_debugging \
-  --skill calibrated_llm_as_judge \
+  --skill evaluation_design \
   --count 5 \
   --output data/banks/custom_evals.json
 ```

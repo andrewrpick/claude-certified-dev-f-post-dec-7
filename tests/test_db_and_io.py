@@ -30,7 +30,9 @@ from tests.conftest import make_question
 
 
 def test_import_json_and_yaml_and_upsert(mem_db: sqlite3.Connection, tmp_path: Path) -> None:
-    q1 = make_question(qid="q_json_1", domain="tools_and_mcp", skill="mcp_server_development_and_integration")
+    q1 = make_question(
+        qid="q_json_1", domain="tools_and_mcp", skill="mcp_server_development_and_integration"
+    )
     q2 = make_question(qid="q_yaml_1", domain="claude_code", skill="claude_code_operation")
 
     json_path = tmp_path / "bank.json"
@@ -72,7 +74,9 @@ def test_import_bank_directory_and_export_roundtrip(
 ) -> None:
     bank_dir = tmp_path / "banks"
     bank_dir.mkdir()
-    q1 = make_question(qid="dir_1", domain="security_and_safety", skill="api_key_and_credential_handling")
+    q1 = make_question(
+        qid="dir_1", domain="security_and_safety", skill="api_key_and_credential_handling"
+    )
     q2 = make_question(
         qid="dir_2", domain="eval_testing_and_debugging", skill="failure_mode_diagnosis"
     )

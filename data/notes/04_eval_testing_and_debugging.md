@@ -167,10 +167,10 @@ To reproduce production incidents reliably, logging only `(user_prompt, final_re
 ```json
 {
   "trace_id": "tr_9f8a21c",
-  "model_snapshot": "claude-sonnet-4-5-20250929",
+  "model_snapshot": "claude-sonnet-5-5",
   "system_prompt_sha256": "a4c91e...",
   "tool_schema_version": "v2.4",
-  "params": { "temperature": 0.0, "max_tokens": 2048, "effort": "medium" },
+  "params": { "max_tokens": 2048, "effort": "medium", "thinking": "adaptive" },
   "retrieved_doc_ids": ["warranty_2024_v1"],
   "steps": [
     { "step": 1, "tool": "lookup_customer", "input": {"name": "O'Connor"}, "output": {"error": "SQL syntax near 'Connor'"} },

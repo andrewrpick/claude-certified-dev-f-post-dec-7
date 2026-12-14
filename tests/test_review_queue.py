@@ -101,7 +101,9 @@ def test_queue_prioritizes_blueprint_weight_times_error_rate(mem_db: sqlite3.Con
     q_sec = make_question(
         qid="q_sec", domain="security_and_safety", skill="prompt_injection_and_jailbreak_defense"
     )
-    q_ag1 = make_question(qid="q_ag1", domain="agents_and_workflows", skill="agent_pattern_diagnosis")
+    q_ag1 = make_question(
+        qid="q_ag1", domain="agents_and_workflows", skill="agent_pattern_diagnosis"
+    )
     q_ag2 = make_question(
         qid="q_ag2", domain="agents_and_workflows", skill="architecture_and_runtime_selection"
     )

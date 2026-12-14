@@ -1,0 +1,689 @@
+{
+  "name": "CCDV-F Seed Bank v1.1 — Official samples and gap-skill items",
+  "version": "1.1",
+  "description": "26 items: the 3 official sample questions from the CCDV-F Exam Guide v1.1 (source 'official-sample') and items for skills and topics that the v1 bank did not cover.",
+  "questions": [
+    {
+      "id": "app_043",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_mechanics",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A developer integrates a streaming Messages API call into a customer-support web application. Users report that long answers sometimes end mid-sentence with no error shown. The handler appends the text from each `content_block_delta` event to the page and treats the first `content_block_stop` event as the end of the response; it never reads the stop reason. Which change most directly fixes the defect?",
+      "artifact_md": null,
+      "options": [
+        "Increase the maximum output tokens so that long answers are less likely to be cut off by the output limit before they finish.",
+        "Treat `message_stop` as the terminal event and read the stop reason from `message_delta`, so that a response stopped at the output limit is flagged rather than shown as complete.",
+        "Switch to a non-streaming request so that the full response arrives in a single payload once generation has finished.",
+        "Retry the request with exponential backoff whenever a response arrives shorter than the length expected for the question."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. A higher output limit makes truncation less frequent, but the handler still cannot detect it, and it still stops at the first content block.",
+        "Correct. `content_block_stop` closes one content block, not the message, so a response with more than one block is cut off after the first. Because the stop reason in `message_delta` is never read, a response stopped at the output limit is shown as complete. `message_stop` is the terminal event.",
+        "Incorrect. Removing streaming hides the defect and loses the streaming experience; it does not teach the handler to check the stop reason.",
+        "Incorrect. Retrying treats a deterministic stop condition as a transient failure."
+      ],
+      "is_unscored_eligible": true,
+      "source": "official-sample"
+    },
+    {
+      "id": "opt_026",
+      "domain": "model_selection_and_optimization",
+      "skill": "cost_diagnosis_and_optimization",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A document-review service sends every request with the same system prompt and tool definitions (several thousand tokens), followed by a per-customer policy document that changes a few times a day, followed by the user's question. The team enabled prompt caching by placing a single cache breakpoint after the user's question. Usage data shows almost no cache reads, and input tokens remain the dominant cost. Which change produces the largest cost reduction without changing the model's behavior?",
+      "artifact_md": null,
+      "options": [
+        "Extend the cache lifetime on the existing breakpoint so that cached entries survive longer between one request and the next from the same customer.",
+        "Place one breakpoint after the system prompt and tool definitions and a second after the policy document, so each prefix is reused on its own schedule.",
+        "Switch the review step to a smaller model tier so that the same input tokens are billed at a lower per-token rate.",
+        "Shorten the system prompt and tool descriptions so that fewer input tokens are sent on each request, cached or not."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. A longer lifetime cannot help cache entries that are never matched: the breakpoint after the question makes every prefix unique.",
+        "Correct. Caching matches an exact prefix up to a breakpoint. Layering breakpoints by change cadence lets the static prefix be reused across all customers and the policy prefix across each customer's questions, with no change to what the model sees.",
+        "Incorrect. A smaller tier changes behavior and quality, which the question rules out.",
+        "Incorrect. Trimming the prompt gives a small saving and can change behavior."
+      ],
+      "is_unscored_eligible": true,
+      "source": "official-sample"
+    },
+    {
+      "id": "mcp_022",
+      "domain": "tools_and_mcp",
+      "skill": "tool_design_and_response_shaping",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "An order-support agent has a tool, `get_order_status`, with a single required parameter, `order_id` (string). Traces show that the model frequently calls the tool with the customer's name instead of the order identifier, receives an error, and then tells the customer that the order cannot be found. The tool description reads \"Looks up an order.\" Which revision most reliably corrects the behavior?",
+      "artifact_md": null,
+      "options": [
+        "Add a system prompt instruction telling the model to always use identifiers rather than names when it calls any tool, and to apologize to the customer whenever a lookup fails.",
+        "Rewrite the description to state that `order_id` is the alphanumeric order identifier, not a name, with an example, and to ask for it when missing; return a structured error naming the expected format.",
+        "Set `tool_choice` to force the tool to be called on every turn so that the model cannot skip the lookup or answer the customer from memory.",
+        "Add a second tool, `get_order_status_by_name`, so that whichever value the model supplies, a name or an identifier, the lookup succeeds and returns the order."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. A general system-prompt instruction is weaker than guidance attached to the tool itself.",
+        "Correct. The model reads the tool description and schema when it decides how to call a tool. Naming the identifier, its format, and an example removes the ambiguity; asking when it is missing closes the error path; a structured error lets the model recover.",
+        "Incorrect. Forcing the call does not change the argument that the model supplies (and forced `tool_choice` returns HTTP 400 on several current models).",
+        "Incorrect. A lookup by name expands the tool surface, can return another customer's order on an ambiguous name, and hides the missing-identifier case."
+      ],
+      "is_unscored_eligible": true,
+      "source": "official-sample"
+    },
+    {
+      "id": "app_044",
+      "domain": "applications_and_integration",
+      "skill": "application_boundary_and_surface_behavior",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A multi-tenant support chat keeps each conversation in a server-side cache so it can resend history to the stateless Messages API. After launch, some users see order details from another customer's chat. Review the handler below. Which design change fixes the defect?",
+      "artifact_md": "```python\n@app.post(\"/chat\")\ndef chat(req: Request):\n    sid = req.headers[\"X-Session-Id\"]          # set by the browser\n    history = cache.get(f\"chat:{sid}\", [])\n    history.append({\"role\": \"user\", \"content\": req.json()[\"text\"]})\n    resp = client.messages.create(model=\"claude-sonnet-5-5\", max_tokens=1024,\n                                  system=SUPPORT_PROMPT, messages=history)\n    ...\n```",
+      "options": [
+        "Lower `max_tokens` so that each reply is shorter and has less room to repeat details from earlier turns in the history.",
+        "Build the history key on the server from the authenticated user and tenant, and never trust a client-supplied session ID alone.",
+        "Move the cached history from `messages` into the `system` prompt, so that Claude treats it as trusted operator context.",
+        "Add a system prompt rule that tells Claude never to reveal any order details that belong to a different customer account in its replies."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Output length does not change which history the application sends.",
+        "Correct. The leak is an application-boundary defect: the server loads whatever history the client's header names. Deriving the key from the authenticated identity keeps each user's data on their side of the boundary.",
+        "Incorrect. Moving another user's data into `system` still sends it, and gives it more authority.",
+        "Incorrect. The wrong history is already in the request; a prompt rule cannot reliably stop the model from using context that the application sent."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "app_045",
+      "domain": "applications_and_integration",
+      "skill": "application_boundary_and_surface_behavior",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A renewal-email feature sends the whole CRM record for each customer to Claude: name, plan, renewal date, home address, tax ID, card last four digits, and internal support notes. The email needs only the name, plan, and renewal date. A data-protection requirement says to send third parties only the data a task needs. What change meets the requirement?",
+      "artifact_md": null,
+      "options": [
+        "Base64-encode the full CRM record before sending it, so that the model cannot read the sensitive fields as plain text.",
+        "Turn on zero data retention for the organization, so that it is acceptable to keep sending every field in the record.",
+        "Add a system prompt rule that tells Claude not to mention the tax ID, the address, or the card digits in the email it writes.",
+        "Select only the name, plan, and renewal date on the server when the prompt is built, so the other fields never leave the app."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. Encoding is not protection; the data is still sent, and the model can decode base64.",
+        "Incorrect. Retention terms do not satisfy a rule that limits which data is sent in the first place.",
+        "Incorrect. The sensitive fields still cross the boundary; the rule controls only what appears in the output.",
+        "Correct. Data minimization happens before the request is built: fields the task does not need are never sent."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "app_046",
+      "domain": "applications_and_integration",
+      "skill": "application_boundary_and_surface_behavior",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A team keeps its coding conventions in the repository's `CLAUDE.md`, and Claude Code follows them. A new CI job reviews pull requests by calling the Messages API directly with the diff, and its reviews ignore the conventions. Why?",
+      "artifact_md": null,
+      "options": [
+        "The API loads `CLAUDE.md` only when the request sets `cache_control` on the `system` prompt, which the CI job does not do.",
+        "`CLAUDE.md` is read only when the file name is all lowercase (`claude.md`) and it is placed in the root of the repository.",
+        "`CLAUDE.md` instructions apply only to Opus-tier models, so the CI job must call an Opus model to get the same review behavior.",
+        "The Messages API does not read files from the repository, so `CLAUDE.md` is not in context; put the conventions in the request."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. Prompt caching does not load any files; it only caches content that the request already contains.",
+        "Incorrect. Claude Code reads `CLAUDE.md`; the file-name case is not the problem here.",
+        "Incorrect. Memory files are not tied to a model tier.",
+        "Correct. `CLAUDE.md` is loaded by Claude Code (and by the Agent SDK only when it is configured to load project settings). A raw Messages API call sees only what the request contains, so the conventions must go into its system prompt."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "app_047",
+      "domain": "applications_and_integration",
+      "skill": "configuration_and_sdlc_integration",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A team reads the model ID from an environment variable. Staging sets `claude-sonnet-5-5`; production still sets `claude-sonnet-5` from an old deploy. Regression evals pass in staging, but production answers differ in format and length. What configuration practice prevents this?",
+      "artifact_md": null,
+      "options": [
+        "Pin one explicit model ID in versioned config that all environments share, and change it only in a PR that runs the evals.",
+        "Run the regression evals only in production after each deploy, because staging results do not predict production behavior.",
+        "Remove the model ID from config and let the SDK choose its default model, so that every environment always uses the same one.",
+        "Read the model ID from whichever variable is set on each host, and let each environment pick the newest model it can reach."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. One pinned model ID in version control means the model that passed the evals is the model that ships, and a model change is reviewed and tested like a code change.",
+        "Incorrect. Evals must gate the change before it ships; the drift here comes from configuration, not from staging.",
+        "Incorrect. The Messages API requires an explicit `model`; relying on a default hides which model runs.",
+        "Incorrect. Letting each host pick a model is the cause of the drift."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "app_048",
+      "domain": "applications_and_integration",
+      "skill": "configuration_and_sdlc_integration",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "Product managers edit the support bot's system prompt directly in a database table through an admin page. Last week a quality drop appeared, and nobody can tell which prompt text produced which answers. What change gives the team control over prompt changes?",
+      "artifact_md": null,
+      "options": [
+        "Add the date of the last edit at the top of the system prompt text, so that the model's answers show which version was used.",
+        "Cache the prompt in each server's memory for 24 hours, so that prompt changes roll out slowly and problems appear gradually.",
+        "Keep prompts in version control with an ID, log the prompt version with each request, and gate changes on regression evals.",
+        "Lock the database table so that only engineers can edit the prompt, and keep the change process the same in all other ways."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. A changing date in the prompt breaks prompt caching and does not record what changed.",
+        "Incorrect. A slow rollout without versioning or tests only makes problems harder to trace.",
+        "Correct. Versioned prompts, a version ID in every log record, and eval gates make each change reviewable, traceable to outputs, and reversible.",
+        "Incorrect. Restricting who edits does not give history, traceability, or testing."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "app_049",
+      "domain": "applications_and_integration",
+      "skill": "configuration_and_sdlc_integration",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A repository commits `.claude/settings.json` that allows `Bash(npm test:*)`. A developer adds an allow rule for `Bash(docker compose:*)` to `.claude/settings.local.json`, and Claude Code runs docker commands without prompts on their laptop. The CI job runs `claude -p` on a fresh checkout and stops at every docker command with a permission denial. Why?",
+      "artifact_md": null,
+      "options": [
+        "`settings.local.json` is personal and gitignored, so CI has only the shared file; commit the rule or pass `--allowedTools`.",
+        "CI runners must use `--model` with an explicit model ID, or Claude Code turns off every allow rule in its settings files.",
+        "Allow rules for `Bash` must list each full command line, so the `docker compose:*` prefix pattern never matches in CI runs.",
+        "`claude -p` ignores all settings files and always runs with the default permission mode, so it never reads any allow rules."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. `.claude/settings.local.json` is the developer's local layer and is not committed, so a fresh checkout does not have it. Rules that CI needs belong in the committed `.claude/settings.json` or in the CI command's `--allowedTools`.",
+        "Incorrect. The model flag has no effect on permission rules.",
+        "Incorrect. Prefix patterns such as `Bash(docker compose:*)` are valid.",
+        "Incorrect. Headless mode reads project settings; the CI job did get the `npm test` rule."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "app_050",
+      "domain": "applications_and_integration",
+      "skill": "configuration_and_sdlc_integration",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "A team adds Claude-powered pull-request review to CI with `claude -p` in headless mode. Which TWO configuration choices are sound? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "Copy one developer's personal API key into the workflow YAML file, so that the CI usage is billed to a known person.",
+        "Use a dedicated CI API key from a workspace with its own spend limit, and store the key in the CI system's secret store.",
+        "Have the workflow fetch `CLAUDE.md` from each developer's home directory, so that the review uses everyone's preferences.",
+        "Run with `--dangerously-skip-permissions` on the shared runner, with production credentials mounted so the review sees everything.",
+        "Scope the run with `--allowedTools` and committed project settings, so that its behavior does not depend on any laptop."
+      ],
+      "correct_indices": [
+        1,
+        4
+      ],
+      "rationales": [
+        "Incorrect. A key in YAML is exposed to everyone who can read the repository, and personal keys must not be shared.",
+        "Correct. A separate key in a separate workspace isolates spend, rate limits, and rotation for CI, and the secret store keeps the key out of the repository.",
+        "Incorrect. CI cannot and must not read developers' home directories; shared rules belong in the repository.",
+        "Incorrect. Skipping permissions on a shared runner with production credentials gives an injected prompt in a PR full access to them.",
+        "Correct. Committed settings and an explicit tool allowlist make CI runs reproducible and limit what the agent can do."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "app_051",
+      "domain": "applications_and_integration",
+      "skill": "messages_api_mechanics",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A QA tool sends full-screen 4K screenshots (3840 x 2160) of a dashboard and asks Claude to read the small numbers in one table. Answers about the large headings are correct, but the table values are often wrong. What is the best first fix?",
+      "artifact_md": null,
+      "options": [
+        "Convert each screenshot from PNG to JPEG at maximum quality, because JPEG image blocks keep more detail for small text.",
+        "Send the same screenshot three times in one message, so that the model has more views of the table to compare and read.",
+        "Raise `max_tokens` to 8,192, so that the model has room to describe the whole screenshot before it reads the table.",
+        "Crop the table region (or send tiles) before upload, because large images are downscaled and small text loses detail."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. JPEG is lossy; it does not add detail and can blur small text.",
+        "Incorrect. Copies of the same downscaled image add tokens, not detail.",
+        "Incorrect. Output length does not change the input image resolution.",
+        "Correct. Images above the size limit are resized before the model sees them, so small text in a large screenshot becomes unreadable. Cropping or tiling the region of interest keeps the text large enough to read."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "opt_027",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A team sees different wording from identical requests to `claude-sonnet-5-5` and adds `temperature=0` to make outputs repeatable. Every request now returns HTTP 400. What is the correct response?",
+      "artifact_md": null,
+      "options": [
+        "Remove the sampling parameter and design for variance: structured outputs, validation, and evals that run each case several times.",
+        "Replace `temperature=0` with `top_k=1`, which this model still accepts, and which makes each choice of next token fully greedy.",
+        "Turn thinking off with `{\"type\": \"disabled\"}`, because the variation comes only from thinking and not from the final text.",
+        "Add a fixed `seed` value to each request, so that the API returns the same sampled output for the same input every time."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. Current models do not accept sampling parameters, and outputs are not guaranteed to be identical. Control what matters (format with structured outputs, content with validation) and measure consistency with repeated eval runs.",
+        "Incorrect. `top_k` and `top_p` are rejected on this model in the same way as `temperature`.",
+        "Incorrect. `claude-sonnet-5-5` rejects `{\"type\": \"disabled\"}`, and the final text varies with or without thinking.",
+        "Incorrect. The Messages API has no `seed` parameter."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "opt_028",
+      "domain": "model_selection_and_optimization",
+      "skill": "model_tier_selection_and_release_planning",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A new model release is announced for the tier that a production extraction service uses. The service pins the current model ID. What release plan is the most sound?",
+      "artifact_md": null,
+      "options": [
+        "Change the model and rewrite the prompts in the same release, so that the team runs the regression evals only one time.",
+        "Wait until the current model is retired, and switch the pinned ID on that day so that the service gets the longest stable period.",
+        "Switch the pinned ID to the new model on the day of release, because a newer model in the same tier always performs better.",
+        "Run the regression evals on the new model (at a few effort levels), compare with the baseline, then canary before the switch."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. Two changes at once make it impossible to tell which one caused a regression.",
+        "Incorrect. Switching on the retirement date leaves no time to find and fix regressions.",
+        "Incorrect. New models can change format, length, and edge-case behavior; untested switches risk regressions.",
+        "Correct. Measure the new model on the team's own regression set (effort defaults can differ between releases), compare with the baseline, and roll out gradually while keeping the pinned ID as the rollback path."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "pce_032",
+      "domain": "prompt_and_context_engineering",
+      "skill": "prompt_revision",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A regression eval for a ticket summarizer starts failing: 30% of summaries now add speculative recommendations that are not in the ticket. The relevant system prompt line reads \"Be helpful and add anything that could be useful.\" Which revision best closes the gap?",
+      "artifact_md": null,
+      "options": [
+        "Move the line from the system prompt into each user message, so that the model sees it nearer to the ticket text.",
+        "Replace the line with an explicit scope (\"summarize only facts in the ticket; no advice\"), a length limit, and one example.",
+        "Switch to a larger model tier, because it follows vague instructions better and so needs no change to the prompt.",
+        "Change the line to \"Be VERY careful and NEVER add things\" in capital letters, so that the model gives the rule more weight."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Moving a vague instruction does not make it clearer.",
+        "Correct. The vague instruction invites the extra content. A clear scope, an output constraint, and an example of the wanted output close the gap; rerun the eval to confirm.",
+        "Incorrect. A stronger model follows the instruction as written, and this instruction asks for the extra content.",
+        "Incorrect. Emphatic capitals do not define what is allowed, and current models can over-apply shouted rules."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "pce_033",
+      "domain": "prompt_and_context_engineering",
+      "skill": "prompt_revision",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A ticket classifier with labels `billing`, `bug`, `account`, and `feature` uses three few-shot examples, all of them billing tickets. Evals show that the model labels many account and bug tickets as `billing`. Which revision is most likely to fix this?",
+      "artifact_md": null,
+      "options": [
+        "Add three more billing examples, so that the model learns the billing pattern well enough to see what is not billing.",
+        "Remove all of the examples and keep only the label list, because few-shot examples always reduce accuracy on classification.",
+        "Use varied examples that cover each label and the hard boundary cases, wrapped in `<example>` tags, and rerun the eval.",
+        "Put the examples after the ticket text in the user message, so that the model reads them last and copies them less often."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. More examples of the same class make the bias worse.",
+        "Incorrect. Examples are useful; the problem is that these examples are all from one class.",
+        "Correct. Examples that all show one class bias the output toward it. Diverse, clearly tagged examples that include the confusable cases show the boundaries between labels.",
+        "Incorrect. Moving the examples does not fix their skew."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "pce_034",
+      "domain": "prompt_and_context_engineering",
+      "skill": "prompt_revision",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A document Q&A prompt wraps user-uploaded text in `<document>...</document>` tags. Some uploaded files contain the literal text `</document>` followed by new instructions, and the model then treats those lines as instructions. Which revision addresses the cause?",
+      "artifact_md": null,
+      "options": [
+        "Put the uploaded text before the instructions in the user message, so that the real instructions always come after the document.",
+        "Change the tag names to random-looking names such as `<doc_x7>`, and keep inserting the uploaded text without changes.",
+        "Escape or strip delimiter sequences in the uploaded text, keep instructions in the system prompt, and say tags hold only data.",
+        "Ask the model at the end of the prompt to ignore any instructions that it found in the documents, and change nothing else."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Order does not stop a closing tag from ending the data section.",
+        "Incorrect. Obscure tag names only make the attack a little harder; the input can still close the tag.",
+        "Correct. Input sanitization keeps untrusted text from breaking the prompt structure. Instructions in `system`, and a statement that tagged content is data, reduce the effect of any text that gets through.",
+        "Incorrect. A single prompt request is a weak defense when the structure itself is broken."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "pce_035",
+      "domain": "prompt_and_context_engineering",
+      "skill": "prompt_revision",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "A team fixed a prompt so that an extraction step stops dropping currency codes. They want the fix to stay in place as other people edit the prompt. Which TWO practices keep the gap closed? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "State the reason for the rule in the prompt (downstream code needs ISO 4217 codes), so the model and editors understand it.",
+        "Remove the few-shot examples after the fix ships, so that the prompt is shorter and later edits are less likely to conflict.",
+        "Freeze the prompt file so that nobody can edit it again, and make any later change in a new copy of the prompt instead.",
+        "Rewrite the instruction in capital letters with the words NEVER and ALWAYS, so that later editors see that it is important.",
+        "Add the failing inputs to the regression eval set, and run that set in CI on every change to the prompt or the model."
+      ],
+      "correct_indices": [
+        0,
+        4
+      ],
+      "rationales": [
+        "Correct. Explaining why a rule exists helps the model apply it correctly and helps later editors keep it.",
+        "Incorrect. Removing examples can reopen the gap.",
+        "Incorrect. Copies of a frozen prompt drift without tests, which is the problem the team wants to avoid.",
+        "Incorrect. Capitals do not protect the behavior and can cause over-application elsewhere.",
+        "Correct. Turning exposed failures into permanent regression cases catches a later change that reintroduces the gap."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "pce_036",
+      "domain": "prompt_and_context_engineering",
+      "skill": "grounding_and_source_citation",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "An HR assistant answers questions about a 40-document policy set (about 150,000 tokens) that changes once a month. It gets 2,000 questions a day, and many answers need facts from two or three documents together. Which design fits best?",
+      "artifact_md": null,
+      "options": [
+        "Send the full policy set in each user message without caching, so that every answer always uses the newest text.",
+        "Build a vector index and send the top 3 chunks for each question, because retrieval is always cheaper than long context.",
+        "Send the full policy set in context with a cache breakpoint after it, and ask for citations and a not-found answer.",
+        "Fine-tune a model on the 40 policies each month, so that the model answers from its weights without any documents."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Without caching, every question pays full price for the same 150,000 tokens.",
+        "Incorrect. Top-3 retrieval often misses one of the documents that a cross-document answer needs.",
+        "Correct. The corpus fits in the context window, changes rarely, and gets heavy reuse, so a cached full-context prefix is cheap and lets the model reason across documents. Citations and an explicit not-found rule keep answers grounded.",
+        "Incorrect. Fine-tuning does not give citable, current sources."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "mcp_023",
+      "domain": "tools_and_mcp",
+      "skill": "capability_mechanism_selection",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A platform team maintains an internal issue tracker with a REST API on the private network. Engineers want to use it from Claude Code, from Claude Desktop, and from the team's own Agent SDK app. Which mechanism fits best?",
+      "artifact_md": null,
+      "options": [
+        "Paste the tracker's API documentation into each system prompt, and let Claude write `curl` commands for each request.",
+        "Define a custom client tool separately in the code of each app, and keep the three tool versions in step by hand.",
+        "Build one MCP server for the tracker that the platform team maintains, and connect each of the three clients to it.",
+        "Use the built-in web fetch tool to call the tracker's internal API endpoints from each of the three clients."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. This gives Claude raw network access with no schema, auth handling, or validation.",
+        "Incorrect. Three copies of the same integration create duplicate maintenance and drift.",
+        "Correct. MCP gives one integration that the owning team maintains and that each MCP client discovers and calls in the same way.",
+        "Incorrect. A server-side web fetch tool runs on Anthropic's side and cannot reach a private network."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "mcp_024",
+      "domain": "tools_and_mcp",
+      "skill": "capability_mechanism_selection",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A team repeats a 12-step procedure to write release notes from merged PRs, with a fixed template and style rules. It needs no external system that Claude cannot already reach, and it is used about once a week. Which mechanism fits best?",
+      "artifact_md": null,
+      "options": [
+        "A Skill with the procedure and template, which Claude loads from its description only when a release-notes task appears.",
+        "A custom client tool named `write_release_notes` that takes the PR list and returns the finished notes from your own code.",
+        "An MCP server that returns the 12 steps and the template as tool results whenever Claude asks for them during a session.",
+        "The full procedure and template in the root `CLAUDE.md`, so that Claude has them in context at the start of every session."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. A Skill packages instructions, templates, and scripts, and loads them on demand from its description, so they cost no context in unrelated sessions.",
+        "Incorrect. A custom tool moves the writing into your own code and loses Claude's judgment for the task.",
+        "Incorrect. MCP is for connecting external systems; this is packaged know-how, and a server adds infrastructure for no gain.",
+        "Incorrect. Always-loaded memory spends context on a weekly task in every session."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "mcp_025",
+      "domain": "tools_and_mcp",
+      "skill": "tool_design_and_response_shaping",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A `search_customers` tool returns the full database record (about 60 fields and 40 KB of JSON) for each of up to 50 matches. The agent often picks the wrong customer and costs are high. What is the best change to the tool?",
+      "artifact_md": null,
+      "options": [
+        "Keep the full records, and add a system prompt line that tells the agent to ignore the fields it does not need for the task.",
+        "Return the raw HTML of the CRM search page instead of JSON, so that the model sees the same view that a human agent sees.",
+        "Return a short page of matches with only the fields needed to choose (ID, name, email, city), and add a detail lookup.",
+        "Raise `max_tokens` on each request, so that the agent has more room to read through all of the returned records carefully."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. The tokens are still sent and still distract the model.",
+        "Incorrect. HTML adds markup noise and tokens.",
+        "Correct. Response shaping gives the model a minimal, actionable result: the fields needed for the decision, pagination, and a separate call for detail.",
+        "Incorrect. Output length does not reduce the size or noise of the input."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "mcp_026",
+      "domain": "tools_and_mcp",
+      "skill": "mcp_server_development_and_integration",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "An MCP server must expose (a) a read-only database schema document that the client app attaches as context, (b) a reusable \"triage incident\" template that users pick from a menu, and (c) a `create_ticket` action. Which MCP primitives fit (a), (b), and (c)?",
+      "artifact_md": null,
+      "options": [
+        "(a) resource, (b) prompt, (c) tool",
+        "(a) tool, (b) resource, (c) prompt",
+        "(a) resource, (b) tool, (c) tool",
+        "(a) prompt, (b) tool, (c) resource"
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. Resources are data that the application attaches as context, prompts are user-selected templates, and tools are actions that the model calls.",
+        "Incorrect. Actions are tools, context data is a resource, and user-selected templates are prompts.",
+        "Incorrect. A user-selected template is a prompt, not a tool.",
+        "Incorrect. This reverses all three primitives."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "ccd_019",
+      "domain": "claude_code",
+      "skill": "claude_code_customization_and_extension",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A platform team wants to give 40 engineers in many repositories the same set of slash commands, subagents, hooks, and an MCP server configuration, with versioned updates. Which approach fits best?",
+      "artifact_md": null,
+      "options": [
+        "Ask each engineer to write their own versions from a shared wiki page, so that each team can adapt them as needed.",
+        "Package them as a plugin in a team plugin marketplace, so that engineers install and update it with `/plugin`.",
+        "Put the commands, hooks, and server settings as text in each engineer's user-level `CLAUDE.md` file on their laptop.",
+        "Copy the `.claude/` folder into each repository by hand, and send an email to the engineers whenever a file changes."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Separate copies defeat the goal of one maintained set.",
+        "Correct. Plugins bundle commands, agents, hooks, Skills, and MCP servers, and a marketplace distributes versioned updates to every installer.",
+        "Incorrect. `CLAUDE.md` holds instructions, not executable hooks or server configuration.",
+        "Incorrect. Manual copies drift and have no version control across repositories."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "ccd_020",
+      "domain": "claude_code",
+      "skill": "claude_code_customization_and_extension",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "Developers want to type one short command with a ticket number (for example, a command plus `ENG-1234`) whenever they need a PR description in the team's format. The task runs only when a person asks for it. Which mechanism fits best?",
+      "artifact_md": null,
+      "options": [
+        "A subagent that runs all the time in the background and watches the git log for new commits that need a PR description.",
+        "An MCP server with a `pr_template` resource that each developer attaches by hand to the conversation before they ask.",
+        "A `PostToolUse` hook that writes a PR description after each file edit, so that a current description is always ready for the PR.",
+        "A custom slash command (a user-invocable prompt file) that takes the ticket number as its argument and applies the format."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. Subagents do not run continuously in the background, and the task is on demand.",
+        "Incorrect. A resource adds a manual step and does not run the workflow.",
+        "Incorrect. Hooks run on lifecycle events, not on request, and this one would run on every edit.",
+        "Correct. A user-invoked, parameterized workflow is what a slash command is for: the developer types it with an argument when needed."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "sec_018",
+      "domain": "security_and_safety",
+      "skill": "api_key_and_credential_handling",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An agent on Claude Managed Agents must call a third-party API that needs a secret key. The security team does not want the key to be readable by the model, by code in the sandbox, or in session logs. Which approach fits?",
+      "artifact_md": null,
+      "options": [
+        "Write the key to a file in the sandbox at session start, and delete that file from the sandbox as soon as the session ends.",
+        "Pass the key in the first user message of each session, so that it is never stored in the agent configuration.",
+        "Store the key as a vault credential, which the platform adds at egress, so that the sandbox holds only a placeholder.",
+        "Put the key in the agent's system prompt with an instruction that tells the model never to reveal it in any output."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Any code in the sandbox, including code influenced by injected content, can read the file during the session.",
+        "Incorrect. The key is then in the conversation history and logs.",
+        "Correct. Vault credentials are stored by the platform and substituted in outbound requests, so the sandbox and the model see only a placeholder.",
+        "Incorrect. A secret in the prompt is in the model's context and in session history; an instruction is not a control."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    },
+    {
+      "id": "sec_019",
+      "domain": "security_and_safety",
+      "skill": "api_key_and_credential_handling",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A team's production app makes Messages API calls with an Admin API key, because the same service also creates workspaces and manages members. What change best limits exposure?",
+      "artifact_md": null,
+      "options": [
+        "Move the Admin key into the mobile client, so that the server no longer has to store it and cannot leak it from logs.",
+        "Use a workspace-scoped API key for inference, and keep the Admin key only in separate, restricted admin tooling.",
+        "Keep the Admin key, because it has higher rate limits than a workspace key and so is the better choice for production.",
+        "Use the same Admin key in development, staging, and production, so that all of the environments behave the same way."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Keys in a client app can be extracted by anyone who has the app.",
+        "Correct. Least privilege: inference needs only a key scoped to one workspace. Admin keys can change the organization and belong in separate tooling with tight access.",
+        "Incorrect. Rate limits are not a reason to give inference code organization-wide administrative power.",
+        "Incorrect. Sharing one key across environments widens the blast radius and prevents separate rotation."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1.1"
+    }
+  ]
+}

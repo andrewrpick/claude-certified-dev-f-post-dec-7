@@ -43,7 +43,13 @@ class MockEvaluation:
 
 
 def compute_scaled_score(scored_correct: int, scored_total: int = SCORED_ITEMS) -> int:
-    """Map raw scored-item accuracy strictly onto the 100-1,000 simulated exam scale."""
+    """Map raw scored-item accuracy linearly onto the 100-1,000 simulated exam scale.
+
+    This is an ESTIMATE, not the official score. The real exam is criterion-referenced:
+    Anthropic does not publish its raw-to-scaled conversion, which can weight items and
+    differ between exam forms. With this linear mapping, the 720 pass mark corresponds
+    to 42/60 correct (70%) scored items. Treat a simulated 720-760 as borderline.
+    """
     if scored_total <= 0:
         raise ValueError("scored_total must be positive.")
     if scored_correct < 0 or scored_correct > scored_total:

@@ -18,11 +18,11 @@ Production prompting on Claude is **context engineering**: keeping signal high a
 
 ---
 
-<!-- skill: long_session_context_management -->
+<!-- skill: context_management_for_long_running_sessions -->
 ## 1. Long-Session Context Window Management & Compaction
 
 ### Core Mental Model: Context Rot & Attention Decay
-A 200K-token context window is an upper bound, **not** an unlimited scratchpad. As stale tool payloads, superseded file reads, and old debugging dead ends pile up, recall and instruction adherence degrade progressively (**context rot**) long before hitting 100% capacity.
+A large context window (1M tokens on current models) is an upper bound, **not** an unlimited scratchpad. As stale tool payloads, superseded file reads, and old debugging dead ends pile up, recall and instruction adherence degrade progressively (**context rot**) long before hitting 100% capacity.
 
 **Prompt Ordering Rule (Long Documents):**
 Place large, static reference documents at the **top** of the prompt (paired with a prompt-cache breakpoint) and place the specific user query and task instructions at the **end**. This improves deep-document recall *and* enables cross-query cache hits.
@@ -34,7 +34,7 @@ Never rely on crude character heuristics (`len(text) / 4`), which severely misco
 BUDGET_LIMIT = 120_000
 
 token_check = client.messages.count_tokens(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     system=system_prompt,  # Must include!
     tools=mcp_tools,  # Must include!
     messages=messages,
@@ -77,11 +77,11 @@ def find_safe_cut_index(messages: list[dict], target_keep: int) -> int:
 - **Exam Trap — Naive `messages[-12:]` Slicing:** Blindly taking the last `N` messages intermittently orphans a `tool_result` from its preceding `tool_use` or starts the array with an `assistant` turn, causing HTTP 400 errors.
 - **Exam Trap — Partial `count_tokens` Payloads:** Calling `count_tokens` with only `messages` omits large `system` prompts and MCP `tools` schemas, causing unexpected `prompt is too long` failures in production.
 - **Exam Trap — Unstructured Compaction Summaries:** Asking for a "brief summary of the conversation so far" strips exact file paths, error codes, and previously failed patches—so the agent immediately retries broken fixes after compaction.
-- **Exam Trap — "Wait Until 95% of 200K":** Waiting until the context window is nearly full ignores progressive context rot; clear stale bulky tool results and compact proactively.
+- **Exam Trap — "Wait Until the Window Is 95% Full":** Waiting until the context window is nearly full ignores progressive context rot; clear stale bulky tool results and compact proactively.
 
 ---
 
-<!-- skill: structured_outputs_and_schemas -->
+<!-- skill: structured_output_and_defensive_parsing -->
 ## 2. Reliable Structured Outputs & Schema Conformance
 
 ### Core Mental Model: Constrained Decoding vs. Semantic Truth
@@ -94,7 +94,7 @@ Prompting Claude to "output valid JSON only" still fails periodically when model
 | Enum / `Literal` membership | Correct handling of absent facts (unless made nullable) |
 
 ### Strict Schema Requirements & API Usage
-Pass the schema via `output_config={"format": {"type": "json_schema", "schema": ...}}`—this works cleanly **alongside adaptive thinking** (unlike the legacy dummy-tool hack with `tool_choice: {"type": "tool", ...}`, which is rejected when thinking is enabled).
+Pass the schema via `output_config={"format": {"type": "json_schema", "schema": ...}}`—this works cleanly **alongside adaptive thinking** (unlike the legacy dummy-tool hack with `tool_choice: {"type": "tool", ...}`, which is rejected on current models such as Claude Sonnet 5.5 and Opus 5.5, and whenever thinking is enabled).
 
 **Mandatory Strict-Schema Rules:**
 1. Every `"type": "object"`—both the **root object AND every nested object**—must declare `"additionalProperties": false`.
@@ -130,7 +130,7 @@ schema = {
 }
 
 resp = client.messages.create(
-    model="claude-sonnet-4-6",
+    model="claude-sonnet-5-5",
     max_tokens=1024,
     thinking={"type": "adaptive"},
     output_config={"format": {"type": "json_schema", "schema": schema}},
@@ -145,12 +145,12 @@ resp = client.messages.create(
 
 - **Exam Trap — Forgetting Nested `additionalProperties: false`:** Adding `"additionalProperties": false` only at the root while leaving a nested `"type": "object"` without it triggers an immediate HTTP 400.
 - **Exam Trap — Required Non-Nullable Fields Cause Hallucinations:** Requiring `"renewal_date": {"type": "string"}` forces constrained decoding to fabricate a date whenever a contract omits one.
-- **Exam Trap — Dummy Tool + Adaptive Thinking:** Forcing structured JSON via `tool_choice: {"type": "tool", "name": "record_result"}` fails with HTTP 400 when adaptive/extended thinking is enabled; use `output_config.format` instead.
+- **Exam Trap — Dummy Tool + Adaptive Thinking:** Forcing structured JSON via `tool_choice: {"type": "tool", "name": "record_result"}` fails with HTTP 400 when thinking is enabled, and on Claude Opus 5.5 and Sonnet 5.5 at any setting; use `output_config.format` instead.
 - **Exam Trap — Schema Compliance != Factual Correctness:** Strict schemas eliminate syntax errors, never grounding errors or arithmetic bugs; you still need deterministic validators and evals.
 
 ---
 
-<!-- skill: document_grounding_and_citations -->
+<!-- skill: grounding_and_source_citation -->
 ## 3. Document Grounding, Citations & Attribution Fidelity
 
 ### Core Mental Model: Verifiable Verbatim Provenance
@@ -213,6 +213,27 @@ clause_doc = {
 - **Exam Trap — Assuming Citations API Blocks Uncited Claims:** Claude can still emit uncited connecting or extrapolated `text` blocks (with no `citations`); regulated backends must programmatically check for uncited factual blocks and verify offset bounds.
 - **Exam Trap — Confusing Location Types:** Plain text returns `char_location`, PDFs return `page_location`, and custom content-block arrays return `content_block_location`.
 - **Exam Trap — Permissive System Prompts:** Phrases like *"use your best judgment"* actively push Claude to extrapolate unsupported policies (e.g., guessing Germany leave rules from US/UK docs).
+
+---
+
+<!-- skill: prompt_revision -->
+
+## 4. Prompt Revision Driven by Regression Evals
+
+Start from the failing eval cases, find the instruction that causes the gap, change one thing, and rerun.
+
+| Symptom in evals | Likely cause | Revision |
+| :--- | :--- | :--- |
+| Output adds unrequested content | Vague scope ("be helpful, add anything useful") | State the scope and what to leave out; add an output limit and one example |
+| One label is over-predicted | Few-shot examples all from one class | Use diverse examples that cover each label and the confusable boundary cases, in `<example>` tags |
+| Format drifts | Format described only in prose | Use structured outputs, or a template plus an example |
+| User text changes the rules | Untrusted input breaks the prompt structure | Escape or strip delimiter sequences; keep instructions in `system`; state that tagged content is data |
+| Rule applied too broadly | Shouted rules (ALL CAPS, NEVER) | Explain the reason for the rule in plain language |
+
+- **System vs. user placement:** stable role, rules, and output contract go in `system`; per-request data goes in the user turn, after long reference documents.
+- **Zero-, single-, or multi-shot:** add examples when the format or the boundary between classes is hard to describe; make them varied so the model does not copy surface features.
+- **Keep the gap closed:** add every exposed failure to the regression set, run the set in CI on every prompt or model change, and record the prompt version with each result.
+- **Exam Trap:** Switching to a bigger model does not fix an instruction that asks for the wrong behavior.
 
 ---
 
