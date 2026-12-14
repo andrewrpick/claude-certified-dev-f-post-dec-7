@@ -60,3 +60,36 @@ def test_seed_bank_supports_three_non_overlapping_full_mocks(mem_db: sqlite3.Con
             delete_question(mem_db, qid)
 
     assert len(seen_ids) == 210
+
+
+def test_seed_bank_has_no_option_length_cue(mem_db: sqlite3.Connection) -> None:
+    """The correct option must not be predictable from its length.
+
+    A test-taker who always picks the longest option(s) must not do better than
+    chance, and correct options must not be systematically longer than wrong ones.
+    """
+    import_bank_directory(mem_db, DEFAULT_SEED_BANK_DIR)
+    questions = list_questions(mem_db)
+
+    longest_hits = 0
+    clearly_longest = 0
+    ratios: list[float] = []
+    for q in questions:
+        lengths = [len(opt) for opt in q.options]
+        correct = set(q.correct_indices)
+        ranked = sorted(range(len(lengths)), key=lambda i: (-lengths[i], i))
+        if set(ranked[: q.select_count]) == correct:
+            longest_hits += 1
+        wrong = [lengths[i] for i in range(len(lengths)) if i not in correct]
+        right = [lengths[i] for i in correct]
+        mean_right = sum(right) / len(right)
+        mean_wrong = sum(wrong) / len(wrong)
+        ratios.append(mean_right / mean_wrong)
+        if min(right) >= 1.15 * max(wrong):
+            clearly_longest += 1
+
+    n = len(questions)
+    assert longest_hits / n <= 0.35, f"pick-longest scores {longest_hits}/{n}"
+    assert clearly_longest / n <= 0.05, f"{clearly_longest}/{n} items have a clearly longest key"
+    mean_ratio = sum(ratios) / n
+    assert 0.9 <= mean_ratio <= 1.1, f"mean correct/wrong length ratio is {mean_ratio:.2f}"

@@ -96,14 +96,14 @@ def test_queue_prioritizes_blueprint_weight_times_error_rate(mem_db: sqlite3.Con
     # Domain B: security_and_safety (weight 0.08), 100% error -> impact 0.08
     # Domain C: agents_and_workflows (weight 0.17), 50% error -> impact 0.085
     q_app = make_question(
-        qid="q_app", domain="applications_and_integration", skill="messages_api_and_streaming"
+        qid="q_app", domain="applications_and_integration", skill="messages_api_mechanics"
     )
     q_sec = make_question(
-        qid="q_sec", domain="security_and_safety", skill="prompt_injection_and_guardrails"
+        qid="q_sec", domain="security_and_safety", skill="prompt_injection_and_jailbreak_defense"
     )
-    q_ag1 = make_question(qid="q_ag1", domain="agents_and_workflows", skill="agent_trace_diagnosis")
+    q_ag1 = make_question(qid="q_ag1", domain="agents_and_workflows", skill="agent_pattern_diagnosis")
     q_ag2 = make_question(
-        qid="q_ag2", domain="agents_and_workflows", skill="workflow_vs_agent_selection"
+        qid="q_ag2", domain="agents_and_workflows", skill="architecture_and_runtime_selection"
     )
     upsert_questions(mem_db, [q_app, q_sec, q_ag1, q_ag2])
     create_session(

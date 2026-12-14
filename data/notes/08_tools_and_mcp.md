@@ -1,15 +1,15 @@
 ---
-title: "Domain 6: Tools and MCP (10%)"
+title: "Domain 8: Tools and MCP (10%)"
 domain: tools_and_mcp
 summary: "Tool descriptions and structured error recovery, client vs. server tool orchestration, and MCP transports (stdio/HTTP) and authentication."
 ---
 
-# Domain 6: Tools and MCP (10%)
+# Domain 8: Tools and MCP (10%)
 
 > **Exam Weight:** 10% (~6 scored items on the post-December 7, 2026 Version 1.1 blueprint).  
 > **Core Theme:** Reliable tool-using agents depend on unambiguous tool contracts, actionable error recovery, clear boundaries between client-executed and Anthropic server-executed tools, and secure, properly architected Model Context Protocol (MCP) integrations.
 
-<!-- skill: tool_design_and_error_recovery -->
+<!-- skill: tool_design_and_response_shaping -->
 
 ## Tool Descriptions, Input Schemas, and Structured Error Recovery
 
@@ -76,8 +76,6 @@ When a tool fails, return a `tool_result` block with `"is_error": true` and **ac
 - **Exam Trap — Vague errors on policy denials causing infinite retries:** Always distinguish retryable input errors from non-retryable authorization/policy errors in `is_error: true` tool results.
 - **Exam Trap — Partial or out-of-order `tool_result` blocks:** Every parallel `tool_use_id` must have a corresponding `tool_result` in the immediately following `user` message, placed ahead of any text content.
 - **Exam Trap — Auto-generating 1:1 tools from raw REST endpoints:** Causes context bloat and selection confusion; consolidate into task-oriented tools with crisp descriptions and `additionalProperties: false`.
-
-<!-- skill: client_vs_server_tools -->
 
 ## Client-Executed vs. Server-Executed Tool Orchestration
 
@@ -156,7 +154,7 @@ while True:
 - **Exam Trap — Attempting to execute `server_tool_use` on the client:** In hybrid turns containing both `server_tool_use` and client `tool_use`, your app must dispatch **only** `block.type == "tool_use"`.
 - **Exam Trap — Combining `allowed_domains` and `blocked_domains` on `web_search`:** These two filters are mutually exclusive; specify only one.
 
-<!-- skill: mcp_transport_and_auth -->
+<!-- skill: mcp_server_development_and_integration -->
 
 ## MCP Servers, `stdio` vs. HTTP Transports, and Authentication
 

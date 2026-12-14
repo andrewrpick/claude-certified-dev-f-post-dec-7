@@ -25,10 +25,10 @@ def test_valid_single_and_multi_select_questions() -> None:
 
 def test_rejects_unknown_domain_or_mismatched_skill() -> None:
     with pytest.raises(ValidationError, match="Unknown domain"):
-        make_question(domain="legacy_domain", skill="messages_api_and_streaming")
+        make_question(domain="legacy_domain", skill="messages_api_mechanics")
 
     with pytest.raises(ValidationError, match="does not belong to domain"):
-        make_question(domain="claude_code", skill="messages_api_and_streaming")
+        make_question(domain="claude_code", skill="messages_api_mechanics")
 
 
 def test_rejects_rationale_length_mismatch() -> None:
@@ -63,7 +63,7 @@ def test_rejects_blank_required_fields() -> None:
         Question(
             id="   ",
             domain="claude_code",
-            skill="skills_and_hooks_automation",
+            skill="claude_code_customization_and_extension",
             select_count=1,
             stem_md="Valid stem",
             options=["A", "B"],

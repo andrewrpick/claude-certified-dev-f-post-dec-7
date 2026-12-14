@@ -1,16 +1,16 @@
 ---
-title: "Domain 2: Agents and Workflows (17%)"
+title: "Domain 1: Agents and Workflows (17%)"
 domain: agents_and_workflows
 summary: "Deterministic workflows vs. autonomous agents, Claude Managed Agents, Agent SDK lifecycle hooks, and multi-turn trace diagnosis."
 ---
 
-# Domain 2: Agents and Workflows (17%)
+# Domain 1: Agents and Workflows (17%)
 
 > **Exam Weight:** 17% (~10 of 60 scored items) — the second-largest domain on the CCDV-F Version 1.1 blueprint. Expect architecture selection scenarios, Agent SDK hook/subagent code reviews, and multi-turn JSON execution traces to diagnose.
 
 ---
 
-<!-- skill: workflow_vs_agent_selection -->
+<!-- skill: architecture_and_runtime_selection -->
 
 ## 1. Deterministic Workflow vs. Autonomous Agent Selection
 
@@ -52,7 +52,7 @@ If production telemetry shows an autonomous agent following the **exact same 3 s
 
 ---
 
-<!-- skill: managed_agents_and_sdk_hooks -->
+<!-- skill: agent_sdk_construction_and_hooks -->
 
 ## 2. Claude Managed Agents and Agent SDK Lifecycle Hooks
 
@@ -145,7 +145,7 @@ options = ClaudeAgentOptions(
 
 ---
 
-<!-- skill: agent_trace_diagnosis -->
+<!-- skill: agent_pattern_diagnosis -->
 
 ## 3. Multi-Turn Agent Execution Trace Diagnosis and Loop Recovery
 

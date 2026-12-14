@@ -1,10 +1,10 @@
 ---
-title: "Domain 3: Prompt and Context Engineering (15%)"
+title: "Domain 6: Prompt and Context Engineering (15%)"
 domain: prompt_and_context_engineering
 summary: "Long-session context management and compaction, strict structured outputs and JSON schemas, and document grounding with citations."
 ---
 
-# Domain 3: Prompt and Context Engineering (15%)
+# Domain 6: Prompt and Context Engineering (15%)
 
 **Blueprint Weight:** 15% (~9 scored items on the 70-question post-Dec 7 exam)
 
@@ -12,9 +12,9 @@ Production prompting on Claude is **context engineering**: keeping signal high a
 
 | Skill ID | Focus Area |
 | :--- | :--- |
-| `long_session_context_management` | Context rot, `count_tokens`, tool-result clearing, structured compaction, message-history invariants |
-| `structured_outputs_and_schemas` | Strict `output_config.format` JSON Schemas, nullable/catch-all fields, property ordering, post-validation retries |
-| `document_grounding_and_citations` | Native Citations API (`char`/`page`/`content_block`), `context` metadata, XML delimiting, abstention & conflict handling |
+| `context_management_for_long_running_sessions` | Context rot, `count_tokens`, tool-result clearing, structured compaction, message-history invariants |
+| `structured_output_and_defensive_parsing` | Strict `output_config.format` JSON Schemas, nullable/catch-all fields, property ordering, post-validation retries |
+| `grounding_and_source_citation` | Native Citations API (`char`/`page`/`content_block`), `context` metadata, XML delimiting, abstention & conflict handling |
 
 ---
 

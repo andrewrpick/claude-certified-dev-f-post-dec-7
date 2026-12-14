@@ -1,10 +1,10 @@
 ---
-title: "Domain 4: Model Selection and Optimization (12%)"
+title: "Domain 5: Model Selection and Optimization (12%)"
 domain: model_selection_and_optimization
 summary: "Adaptive thinking and effort levels, model tier selection/routing, and prompt caching breakpoints and cost levers."
 ---
 
-# Domain 4: Model Selection and Optimization (12%)
+# Domain 5: Model Selection and Optimization (12%)
 
 **Blueprint Weight:** 12% (~7 scored items on the 70-question post-Dec 7 exam)
 
@@ -12,9 +12,9 @@ Cost and latency optimization on Claude is never about blindly picking the cheap
 
 | Skill ID | Focus Area |
 | :--- | :--- |
-| `adaptive_thinking_and_effort` | Adaptive thinking, per-workload `effort`, output-token billing, thinking-block & `tool_choice` protocol rules |
-| `model_tier_selection` | Haiku/Sonnet/Opus trade-offs, cost per successful task, quadratic multi-turn agent cost, cascading & planner-worker routing |
-| `prompt_caching_and_cost_levers` | `tools -> system -> messages` prefix order, TTL break-even math (`5m` vs `1h`), 4-breakpoint & min-token limits, Batch stacking |
+| `generation_mechanics_and_model_options` | Adaptive thinking, per-workload `effort`, output-token billing, thinking-block & `tool_choice` protocol rules |
+| `model_tier_selection_and_release_planning` | Haiku/Sonnet/Opus trade-offs, cost per successful task, quadratic multi-turn agent cost, cascading & planner-worker routing |
+| `cost_diagnosis_and_optimization` | `tools -> system -> messages` prefix order, TTL break-even math (`5m` vs `1h`), 4-breakpoint & min-token limits, Batch stacking |
 
 ---
 

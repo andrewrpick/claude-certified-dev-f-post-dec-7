@@ -1,16 +1,16 @@
 ---
-title: "Domain 1: Applications and Integration (20%)"
+title: "Domain 2: Applications and Integration (20%)"
 domain: applications_and_integration
 summary: "Messages API, SSE streaming events, stop reasons, Files API, Message Batches API, and resilient error/rate-limit handling."
 ---
 
-# Domain 1: Applications and Integration (20%)
+# Domain 2: Applications and Integration (20%)
 
 > **Exam Weight:** 20% (~12 of 60 scored items) — the single highest-weighted domain on the CCDV-F Version 1.1 blueprint. Expect code-debugging items, raw SSE traces, batch pipeline designs, and HTTP error/rate-limit triage scenarios.
 
 ---
 
-<!-- skill: messages_api_and_streaming -->
+<!-- skill: messages_api_mechanics -->
 
 ## 1. Messages API, Streaming Events, and Stop Reasons
 
@@ -104,8 +104,6 @@ with client.messages.stream(
 
 ---
 
-<!-- skill: files_and_batch_workflows -->
-
 ## 2. Files API and Batch vs. Realtime Execution Trade-Offs
 
 ### Files API: Upload Once, Reference Many Times
@@ -172,7 +170,7 @@ for entry in client.messages.batches.results(batch_id):
 
 ---
 
-<!-- skill: api_error_handling_and_resilience -->
+<!-- skill: integration_resilience -->
 
 ## 3. API Error Handling, Rate Limits, Retries, and Idempotency
 

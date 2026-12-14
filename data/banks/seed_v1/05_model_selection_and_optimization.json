@@ -1,0 +1,672 @@
+{
+  "name": "CCDV-F v1.1 Seed Bank — Domain 5: Model Selection and Optimization",
+  "version": "1.1",
+  "description": "25 scenario-based practice questions covering adaptive thinking and effort controls, model tier selection, and prompt caching and cost levers for the post-December 7, 2026 CCDV-F Version 1.1 exam.",
+  "questions": [
+    {
+      "id": "opt_001",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A developer assistant handles a wide mix of user queries—from simple syntax lookups (\"How do I reverse a Python list?\") to multi-file race-condition debugging. Previously the team used a fixed `thinking` budget of `16000` tokens on every request, causing unnecessary latency on trivial prompts. Why is switching to adaptive thinking with an effort setting better suited here?",
+      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=8192,\n    thinking={\"type\": \"adaptive\"},\n    output_config={\"effort\": \"medium\"},\n    messages=messages,\n)\n```",
+      "options": [
+        "Adaptive thinking bills thinking tokens at the input-token rate, so deep reasoning on hard prompts costs much less than before.",
+        "Claude decides per request whether and how much to think, so trivial lookups skip reasoning and hard debugging gets more.",
+        "Adaptive thinking caps reasoning at 1,024 tokens per request, so latency stays low and output tokens never exceed `max_tokens`.",
+        "Adaptive thinking sends short prompts to a smaller model automatically, so trivial questions get a faster tier with no thinking."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. Thinking tokens are billed as output tokens in all modes.",
+        "Correct. Adaptive thinking scales reasoning dynamically to task difficulty (guided by `effort`), eliminating wasted latency and tokens on trivial lookups while preserving deep reasoning for hard debugging.",
+        "Incorrect. Adaptive thinking has no fixed 1,024-token cap; depth varies with the task and the effort level.",
+        "Incorrect. The request always runs on the model you name; adaptive thinking changes how much it thinks, not which model runs."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_002",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An agent loop with thinking enabled executes a tool call and immediately fails on the next turn with HTTP 400 (`Invalid signature in thinking block` or missing thinking block validation error). Reviewing the loop snippet below, what bug caused the failure?",
+      "artifact_md": "```python\nresp = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=4096,\n    thinking={\"type\": \"adaptive\"},\n    tools=tools,\n    messages=messages,\n)\n# Bug: keep only tool_use blocks when appending assistant turn\ntool_blocks = [b for b in resp.content if b.type == \"tool_use\"]\nmessages.append({\"role\": \"assistant\", \"content\": tool_blocks})\nmessages.append({\"role\": \"user\", \"content\": run_tools(tool_blocks)})\n```",
+      "options": [
+        "The assistant turn must start with a `text` block when thinking is on, so the code must insert an empty text block first.",
+        "Tool results must use `role: \"tool\"` when thinking is active, so the second `messages.append` has the wrong role.",
+        "Thinking must be turned off on turns that contain `tool_result` blocks, so the second request must omit the `thinking` field.",
+        "The code dropped the `thinking` blocks; they must be sent back unchanged, with their signatures, in the assistant turn."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. No text block is required; the error is about the missing thinking block.",
+        "Incorrect. The Messages API has no `tool` role; tool results go in a `user` message.",
+        "Incorrect. Thinking stays on through tool loops; the prior thinking blocks must be preserved.",
+        "Correct. When continuing a tool-use loop with thinking enabled, you must preserve the assistant's `thinking` and `redacted_thinking` blocks verbatim (including unmodified `signature` values) alongside `tool_use` blocks."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_003",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A support platform benchmarks effort settings on a 5-category ticket router (250,000 requests/day, p95 latency SLA < 800 ms). Based on the evaluation results below, which configuration should the team deploy to production?",
+      "artifact_md": "| Configuration | Routing Accuracy | p95 Latency | Avg Output Tokens (incl. thinking) | Daily Output Cost |\n| --- | --- | --- | --- | --- |\n| `effort: \"low\"` | 96.4% | 340 ms | 42 | $158 |\n| `effort: \"medium\"` | 96.5% | 1,450 ms | 190 | $712 |\n| `effort: \"high\"` | 96.6% | 3,920 ms | 520 | $1,950 |\n| `effort: \"max\"` | 96.3% | 7,800 ms | 1,180 | $4,425 |",
+      "options": [
+        "`effort: \"low\"`, because the task gains almost no accuracy from more reasoning and only this setting meets the 800 ms SLA.",
+        "`effort: \"high\"`, because it has the highest accuracy, and the SLA can be met later by adding more concurrency.",
+        "`effort: \"medium\"`, because it balances cost and accuracy, and a larger `max_tokens` value will bring its p95 latency under the SLA.",
+        "`effort: \"max\"`, because routing errors are expensive and the extra reasoning makes Claude check each ticket twice."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. A 0.2-point gain is within noise; only `low` meets the 800 ms SLA, at a fraction of the cost.",
+        "Incorrect. Concurrency does not reduce per-request latency; 3.9 s p95 misses the SLA.",
+        "Incorrect. A larger `max_tokens` does not make generation faster.",
+        "Incorrect. `max` has lower accuracy here and is 10x slower and costlier."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_004",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A SaaS platform exposes three distinct Claude-powered endpoints: (1) extracting structured fields from clean web forms, (2) running a standard 4-step customer support tool agent, and (3) diagnosing subtle distributed-systems postmortems. Currently all three share a global helper hardcoded to `effort: \"max\"`. How should they tune `output_config.effort`?",
+      "artifact_md": "```python\n# Current shared client wrapper forces max effort everywhere\ndef call_claude(messages: list[dict], tools: list[dict] | None = None):\n    return client.messages.create(\n        model=\"claude-sonnet-5-5\",\n        max_tokens=16000,\n        thinking={\"type\": \"adaptive\"},\n        output_config={\"effort\": \"max\"},\n        tools=tools or [],\n        messages=messages,\n    )\n```",
+      "options": [
+        "Set `effort: \"low\"` everywhere, because throughput matters most and the postmortem endpoint can be retried if an answer is weak.",
+        "Replace `output_config` with `thinking: {\"type\": \"enabled\", \"budget_tokens\": 32000}` on all three endpoints for a fixed cap.",
+        "Set effort per workload: `low` for form extraction, `medium` for the support agent, and `high` or `max` for postmortem analysis.",
+        "Keep `max` for all three endpoints, but lower `max_tokens` on the extraction endpoint so that its answers stay short and fast."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Low effort for subtle root-cause analysis risks shallow answers; retries cost more than the right setting.",
+        "Incorrect. `budget_tokens` is removed on current models (HTTP 400 on Sonnet 5.5, Opus 5.5) and is not per-workload.",
+        "Correct. Matching `output_config.effort` to each endpoint's reasoning complexity optimizes the accuracy/latency/cost frontier across heterogeneous workloads.",
+        "Incorrect. A lower `max_tokens` can truncate output; it does not reduce how much the model reasons first."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_005",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A team moves a legacy fixed-budget thinking call from Claude Sonnet 4.6 to `claude-sonnet-5-5` and receives HTTP 400 `invalid_request_error` on every request. Which option names the parameters that must change for the new model?",
+      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=16000,\n    temperature=0.2,\n    thinking={\n        \"type\": \"enabled\",\n        \"budget_tokens\": 8192,\n    },\n    messages=[{\"role\": \"user\", \"content\": complex_math_problem}],\n)\n```",
+      "options": [
+        "`budget_tokens` must be at most 4,096 on Sonnet-tier models, and `messages` needs two turns when thinking is enabled.",
+        "A `thinking` budget needs `stream=True` above 1,024 tokens on this model, and `temperature` must be exactly `0.0` when thinking is on.",
+        "`max_tokens` must be a multiple of 1,000 with thinking, and the `thinking.type` value must be `\"extended\"` on this model.",
+        "Fixed `budget_tokens` is removed (use adaptive thinking with `output_config.effort`), and `temperature` is rejected on this model."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. There is no 4,096 cap or two-turn rule; the budget mode itself is removed on this model.",
+        "Incorrect. Streaming is advised for long outputs but not required by budget size, and `temperature` is not accepted at all.",
+        "Incorrect. There is no multiple-of-1,000 rule and no `extended` type.",
+        "Correct. On Claude Sonnet 5.5, `{type: \"enabled\", budget_tokens}` returns 400; use `thinking: {type: \"adaptive\"}` (or omit it) and control depth with `output_config.effort`. Sampling parameters such as `temperature` are also rejected. On older models the rules were `budget_tokens < max_tokens` and no custom `temperature` with thinking."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_006",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "medium",
+      "select_count": 2,
+      "stem_md": "During a multi-turn tool-use workflow with thinking enabled, Claude returns the assistant content array below containing a `redacted_thinking` block alongside a `tool_use` block. What are the two correct ways your application must handle this `redacted_thinking` block? Select 2.",
+      "artifact_md": "```json\n[\n  {\n    \"type\": \"redacted_thinking\",\n    \"data\": \"EmwKAhgBEgy3va3pzix/LafPsn4aDFIT2XlS0...\"\n  },\n  {\n    \"type\": \"tool_use\",\n    \"id\": \"toolu_01XyZ\",\n    \"name\": \"search_kb\",\n    \"input\": {\"query\": \"password reset policy\"}\n  }\n]\n```",
+      "options": [
+        "Send the `redacted_thinking` block back unchanged in the assistant turn that comes before the `tool_result`.",
+        "Decode the `data` field from Base64, convert it to a `thinking` block, and show the summary to the user in the chat UI.",
+        "Remove the `redacted_thinking` block before the next call, because the API rejects encrypted blocks sent from clients.",
+        "Stop the session, because a `redacted_thinking` block means that a safety system blocked the tool call in this turn.",
+        "Treat the `data` string as opaque: do not parse it, change it, or show it to end users."
+      ],
+      "correct_indices": [
+        0,
+        4
+      ],
+      "rationales": [
+        "Correct. Just like standard `thinking` blocks, `redacted_thinking` blocks must be echoed back verbatim in the assistant turn of an active tool-use sequence so reasoning continuity and API validation succeed.",
+        "Incorrect. The content is encrypted; it cannot be decoded into readable reasoning.",
+        "Incorrect. Redacted thinking must be passed back like normal thinking blocks in tool loops.",
+        "Incorrect. Redacted thinking is a normal block type; the tool call can proceed.",
+        "Correct. Applications should store and forward `redacted_thinking` opaquely without trying to inspect or display its encrypted payload to users."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_007",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "After an engineering team enabled high-effort thinking on their JSON extraction service, visible responses remained short (~160 tokens each), yet monthly output-token spend jumped by nearly 6x. Inspecting the billing and usage breakdown below, why did output spend surge?",
+      "artifact_md": "| Metric (per request avg) | Before Thinking | After `effort: \"high\"` |\n| --- | --- | --- |\n| `usage.input_tokens` | 1,800 | 1,800 |\n| Visible `text` block tokens | 160 | 158 |\n| `usage.output_tokens` (billed) | 160 | 940 |\n| Extraction Accuracy | 98.1% | 98.2% |",
+      "options": [
+        "Thinking adds a fixed surcharge per request when effort is `high`, and that surcharge is shown in `output_tokens`.",
+        "Thinking tokens are billed as `output_tokens`, so about 780 hidden reasoning tokens per call drove the 6x increase.",
+        "The API counts JSON punctuation twice when thinking is on, which inflates `output_tokens` for extraction responses.",
+        "High effort runs each request several times in parallel and keeps the best answer, and every one of those runs is billed as output tokens."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. There is no flat surcharge; billing follows tokens generated.",
+        "Correct. All generated thinking tokens (including redacted thinking tokens) count toward and are billed as `output_tokens`—which are typically ~5x more expensive per token than input tokens—making high effort expensive for simple extraction.",
+        "Incorrect. Tokenization does not change with thinking.",
+        "Incorrect. Effort changes reasoning depth within one generation; it does not run the request several times."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_008",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A backend engineer adds `thinking: {\"type\": \"adaptive\"}` to an existing tool-calling workflow so Claude reasons carefully before querying a billing database. Immediately, every request fails with HTTP 400 (`Thinking may not be enabled when tool_choice forces tool use`). Looking at the code below, how should they resolve the error while keeping thinking enabled?",
+      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=4096,\n    thinking={\"type\": \"adaptive\"},\n    tools=[lookup_invoice_tool, check_refund_policy_tool],\n    tool_choice={\"type\": \"any\"},\n    messages=messages,\n)\n```",
+      "options": [
+        "Change `tool_choice` to `{\"type\": \"tool\", \"name\": \"lookup_invoice\"}`, so that the forced call names one specific tool.",
+        "Keep `tool_choice: {\"type\": \"any\"}` and lower `output_config.effort` to `\"low\"`, so that thinking is light enough.",
+        "Use `tool_choice: {\"type\": \"auto\"}` (or omit it), because thinking supports only `auto` and `none`.",
+        "Move the tool definitions into the system prompt as text, so that `tool_choice` no longer applies to this request."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Naming a tool is still a forced choice; it is rejected with thinking (and on current models even without thinking).",
+        "Incorrect. Effort level does not lift the restriction on forced tool use.",
+        "Correct. When thinking is enabled, Claude only supports `tool_choice` set to `\"auto\"` (default) or `\"none\"`—not forced `\"any\"` or `\"tool\"`.",
+        "Incorrect. Tools described in text cannot be called through the tool-use protocol."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_009",
+      "domain": "model_selection_and_optimization",
+      "skill": "generation_mechanics_and_model_options",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "An engineering team is rolling out an internal coding assistant that handles everything from single-line docstring generation to cross-service deadlock debugging. Which two architectural practices represent best-in-class use of adaptive thinking and effort controls? Select 2.",
+      "artifact_md": null,
+      "options": [
+        "Set the largest fixed `budget_tokens` value that the model supports, so that every coding prompt gets the same deep reasoning.",
+        "Use adaptive thinking with effort set per task type: `low` for docstrings, `medium` for routine edits, `high` for hard debugging.",
+        "Turn thinking off for all coding tasks, because code generation is pattern matching and gains nothing from reasoning.",
+        "Benchmark accuracy, latency, and cost across effort levels on a representative eval set before choosing defaults.",
+        "Remove thinking blocks from earlier assistant turns in tool loops, so that the context stays short on long tasks."
+      ],
+      "correct_indices": [
+        1,
+        3
+      ],
+      "rationales": [
+        "Incorrect. Fixed budgets are removed on current models, and uniform deep reasoning wastes latency on simple tasks.",
+        "Correct. Matching effort levels to task complexity under adaptive thinking captures deep reasoning where it pays off while staying fast and economical on routine edits.",
+        "Incorrect. Hard debugging benefits strongly from reasoning, and current top models cannot turn thinking off.",
+        "Correct. Empirical measurement on a golden eval set reveals where higher effort actually moves accuracy versus where it merely adds latency and cost.",
+        "Incorrect. Thinking blocks must be passed back unchanged during tool loops."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_010",
+      "domain": "model_selection_and_optimization",
+      "skill": "model_tier_selection_and_release_planning",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A messaging platform needs to classify 2 million inbound user messages per day into 8 intent buckets to trigger fast UI suggestions. The SLA requires p95 latency under 450 ms. Reviewing the benchmark table below, which model tier should the team choose?",
+      "artifact_md": "| Model Tier | Macro F1 Accuracy | p95 Latency | Est. Daily Cost (2M calls) |\n| --- | --- | --- | --- |\n| Haiku (`claude-haiku-5-5`) | 97.9% | 260 ms | $60 |\n| Sonnet (`claude-sonnet-5-5`) | 98.2% | 690 ms | $1,120 |\n| Opus (`claude-opus-5-5`) | 98.3% | 1,350 ms | $2,240 |",
+      "options": [
+        "Opus, because it has the highest F1 score, and its latency can be reduced later with prompt caching, shorter outputs, and more concurrency.",
+        "Sonnet, because it is the best balance of accuracy and cost, and 690 ms is close enough to the 450 ms target.",
+        "Haiku, because it is the only tier that meets the 450 ms SLA, with almost the same accuracy at a small fraction of the cost.",
+        "Haiku with a Sonnet fallback on every message, and use the Sonnet label whenever the two models disagree."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. 1,350 ms is three times the SLA; caching will not close that gap.",
+        "Incorrect. The SLA is a hard requirement, and Sonnet misses it.",
+        "Correct. High-volume, latency-sensitive classification where Haiku already achieves ~98% accuracy is the textbook workload for the Haiku tier.",
+        "Incorrect. Calling Sonnet on every message breaks the SLA and multiplies cost."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_011",
+      "domain": "model_selection_and_optimization",
+      "skill": "model_tier_selection_and_release_planning",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A customer-support automation team compares a smaller model tier (Model S) with a mid tier (Model M) for autonomous refund-and-troubleshooting resolution. Unresolved tickets escalate to a human agent at a fully loaded cost of $4.00 per ticket. Based on the unit economics below, which model has the lower true cost per ticket?",
+      "artifact_md": "| Metric | Model S | Model M |\n| --- | --- | --- |\n| Avg API cost per ticket | $0.008 | $0.032 |\n| Autonomous first-pass resolution rate | 65% | 91% |\n| Human escalation rate ($4.00/ticket) | 35% | 9% |\n| Avg human escalation cost per ticket | $1.400 | $0.360 |\n| **Total effective cost per ticket** | **$1.408** | **$0.392** |",
+      "options": [
+        "Model M, because cost per ticket including escalations is $0.392 against $1.408, even though its API cost is 4x higher.",
+        "Model S, because its API cost per ticket ($0.008) is 4x lower, and the API cost is the only part of the total that the team controls directly.",
+        "They are about equal, because both API costs are under $0.05 per ticket and so do not change the total cost of support.",
+        "Neither; move to the top tier, because a higher tier always resolves more tickets and so always minimizes total cost."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. Model selection must optimize *cost per successful task* (including retries, rework, and human escalations), not raw $/1M token price. Sonnet cuts total cost per ticket by 72%.",
+        "Incorrect. API cost is a small part of the total; escalations dominate.",
+        "Incorrect. Resolution rate changes escalation cost by more than $1 per ticket.",
+        "Incorrect. A higher tier must be measured; it is not automatically cheaper in total."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_012",
+      "domain": "model_selection_and_optimization",
+      "skill": "model_tier_selection_and_release_planning",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An enterprise helpdesk processes 100,000 queries/month. Analysis of production traces shows 82% are straightforward FAQ or order-status lookups that Haiku answers with 99% accuracy, while 18% involve multi-policy billing disputes that require Sonnet's deeper reasoning. Reviewing the router below, what optimization strategy does this implement?",
+      "artifact_md": "```python\ntriage = call_haiku_structured(ticket, schema=TriageDecision)\nif triage.complexity == \"simple\" and triage.confidence >= 0.92 and not triage.requires_policy_override:\n    return triage.direct_answer\nreturn call_sonnet_agent(ticket, tools=billing_tools)\n```",
+      "options": [
+        "Speculative decoding, in which a small model drafts the tokens that a larger model then checks and accepts inside the same API request.",
+        "Prompt-cache warming, in which the small model's call fills the cache that the larger model then reads.",
+        "Load shedding, in which traffic moves to a cheaper tier when the larger tier reaches its per-minute rate limit.",
+        "Model cascading: small-model triage with rule-based escalation of complex or low-confidence cases to a stronger tier."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. The code makes two separate API calls with a routing decision; it does not draft and verify tokens.",
+        "Incorrect. Caches are model-specific; one model's call does not warm another model's cache.",
+        "Incorrect. The route depends on ticket complexity, not on rate limits.",
+        "Correct. Tiered routing/cascading lets Haiku handle the high-volume simple majority cheaply and fast, while escalating only the 18% complex/low-confidence cases to Sonnet."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_013",
+      "domain": "model_selection_and_optimization",
+      "skill": "model_tier_selection_and_release_planning",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A repository-wide refactoring pipeline must design a safe migration plan for a legacy payment module and then apply well-scoped mechanical edits across 24 service files. Running Opus for the entire 24-file loop is slow and expensive, whereas running Haiku end-to-end produces broken architectural plans. Based on the stage profile below, what multi-model architecture gives the best accuracy-to-cost ratio?",
+      "artifact_md": "| Pipeline Stage | Call Count | Core Cognitive Demand | Candidate Tier Fit |\n| --- | --- | --- | --- |\n| Stage 1: Dependency analysis & migration blueprint | 1 | High ambiguity, cross-module invariants | Opus (high reasoning) |\n| Stage 2: Execute explicit per-file edit instructions | 24 (parallel) | Bounded mechanical refactor + unit test pass | Sonnet or Haiku |\n| Stage 3: Final diff & invariant audit | 1 | Cross-file consistency verification | Opus or Sonnet |",
+      "options": [
+        "Run Haiku for the Stage 1 plan so the pipeline starts fast, then run Opus on all 24 file edits for maximum edit quality.",
+        "Plan once with Opus to produce an explicit blueprint, then run the 24 bounded edits in parallel on Sonnet (or Haiku with tests).",
+        "Put all 24 files in one prompt and run Sonnet at `max` effort, so that one large call does the planning and every file edit together in one pass.",
+        "Run Opus on all 24 files in sequence, because mixing models in one pipeline breaks tool schemas between the stages."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. This puts the cheap model on the hardest step and the expensive model on the simple steps.",
+        "Correct. Spending frontier intelligence (Opus) once on the high-leverage planning/review steps and executing 24 well-specified parallel worker tasks on Sonnet/Haiku minimizes both cost and wall-clock latency without losing architectural rigor.",
+        "Incorrect. One huge call is slow, hard to verify, and loses the parallelism of bounded edits.",
+        "Incorrect. Mixing models does not break tool schemas; the sequential Opus run is the cost problem."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_014",
+      "domain": "model_selection_and_optimization",
+      "skill": "model_tier_selection_and_release_planning",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A team's contract-clause extractor running on Sonnet scores 79% accuracy on an internal eval set. Reviewing the failure logs reveals that the prompt contains vague definitions (\"extract important risk terms\"), zero few-shot examples, and no JSON Schema. A developer proposes immediately upgrading the endpoint to Opus. What should the team do first?",
+      "artifact_md": null,
+      "options": [
+        "Upgrade to Opus and double `max_tokens`, because model tier is the main lever for extraction accuracy on legal text.",
+        "Upgrade to Opus at `max` effort, so that the stronger model finds the edge-case risk terms that the vague prompt does not mention or define.",
+        "Move to Haiku and add a 5-attempt retry loop, so that the lower cost pays for extra tries on each failed document.",
+        "Fix the prompt on Sonnet first (clear criteria, few-shot examples, a strict schema), then re-measure before paying for Opus."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. The failure logs point to prompt and schema gaps; a bigger model may not fix vague definitions.",
+        "Incorrect. More reasoning cannot recover criteria that the prompt never defines.",
+        "Incorrect. Blind retries do not fix vague instructions.",
+        "Correct. Clear specifications, few-shot examples, and strict schemas frequently lift Sonnet accuracy dramatically at zero ongoing model-tier cost; only escalate to Opus when a well-engineered prompt still shows a genuine capability gap on evals."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_015",
+      "domain": "model_selection_and_optimization",
+      "skill": "model_tier_selection_and_release_planning",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "An engineering director is reviewing five proposed use cases for deploying Opus (`claude-opus-5-5`) instead of Sonnet or Haiku. Based on the workload profiles below, in which two scenarios is Opus most clearly justified? Select 2.",
+      "artifact_md": "| Workload | Daily Volume | Latency SLA | Sonnet Accuracy | Opus Accuracy | Error Impact |\n| --- | --- | --- | --- | --- | --- |\n| A. Ambiguous M&A indemnity clause audit | 150 | Async (10 min) | 81% | 95% | Very high ($50k+ legal risk) |\n| B. Real-time chat profanity filter | 5,000,000 | < 250 ms | 98.5% | 98.6% | Low (fallback heuristic) |\n| C. JSON-to-CSV field reformatting | 800,000 | < 1 s | 99.8% | 99.8% | Low |\n| D. Offline calibrated LLM-as-judge grading Sonnet evals | 2,000 (weekly) | Batch (24 h) | 84% agreement w/ SMEs | 96% agreement w/ SMEs | High (gates releases) |\n| E. Simple FAQ lookup from 3-sentence snippets | 400,000 | < 500 ms | 99.1% | 99.2% | Low |",
+      "options": [
+        "Workload A: low volume and high stakes, with a 14-point accuracy gain over Sonnet and an async latency budget.",
+        "Workload B: Opus adds 0.1 points of accuracy, and the profanity filter's fallback can absorb the extra latency.",
+        "Workload C: Opus handles schema edge cases better, which matters because the job runs 800,000 times per day.",
+        "Workload D: offline judge grading with a 12-point gain in agreement with experts, and the batch discount applies.",
+        "Workload E: Opus answers are more polished, which improves customer satisfaction on 400,000 FAQ lookups per day."
+      ],
+      "correct_indices": [
+        0,
+        3
+      ],
+      "rationales": [
+        "Correct. High error cost, low daily volume, relaxed latency SLA, and a massive +14-point measured capability jump make Workload A an ideal Opus use case.",
+        "Incorrect. A 250 ms SLA at 5M per day rules out the slowest tier for a 0.1-point gain.",
+        "Incorrect. Both tiers score 99.8%; deterministic reformatting does not need an LLM at all.",
+        "Correct. Using Opus offline (especially via the Batch API) as a high-agreement calibrated judge to evaluate and improve cheaper production models is a high-leverage pattern.",
+        "Incorrect. A 0.1-point gain does not justify the cost and latency at this volume."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_016",
+      "domain": "model_selection_and_optimization",
+      "skill": "model_tier_selection_and_release_planning",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A tiered cascading router uses Haiku to handle easy billing questions and escalate hard ones to Sonnet. In production, Haiku escalates fewer than 2% of tickets—even on complex multi-currency refund disputes—causing a spike in wrong customer answers. Inspecting the escalation logic below, what is the primary flaw?",
+      "artifact_md": "```python\nresp = client.messages.create(\n    model=\"claude-haiku-5-5\",\n    max_tokens=512,\n    system=\"Answer the customer's billing question. If you are not sure, include the word ESCALATE.\",\n    messages=[{\"role\": \"user\", \"content\": ticket_text}],\n)\nif \"ESCALATE\" in resp.content[0].text:\n    return route_to_sonnet(ticket_text)\nreturn resp.content[0].text\n```",
+      "options": [
+        "The router depends on Haiku's own sense of uncertainty, which misses confident errors; use a structured rubric and rule-based escalation.",
+        "Haiku follows uppercase output instructions poorly, so it seldom writes the `ESCALATE` keyword; ask for a lowercase keyword and keep the rest of the router.",
+        "The `if` check is case-sensitive and misses `Escalate`; change it to a case-insensitive check and the router will work.",
+        "Cascades must start with the stronger model, which hands easy tickets down; reverse the order of the two tiers."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. LLMs are frequently overconfident when simply asked \"say ESCALATE if unsure.\" Reliable routers pair explicit structured classification criteria (multi-policy conflict, missing evidence) with deterministic business-rule triggers (dollar thresholds, dispute types).",
+        "Incorrect. Case is not the issue; the model is confidently wrong and so never asks to escalate.",
+        "Incorrect. A case fix might catch a few more, but the core problem is uncalibrated self-assessment.",
+        "Incorrect. Starting with the stronger model removes the cost benefit of the cascade."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_017",
+      "domain": "model_selection_and_optimization",
+      "skill": "model_tier_selection_and_release_planning",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "An engineering team benchmarks a smaller model tier (Model S) against a mid tier (Model M) inside a multi-turn autonomous bug-fixing agent (each turn appends full test output and file diffs). Although Model S's per-token price is ~3x lower, the production metrics below show Model M winning on BOTH cost and wall-clock time. Why?",
+      "artifact_md": "| Agent Benchmark Metric | Model S | Model M |\n| --- | --- | --- |\n| Relative per-token price | 1.0x | ~3.0x |\n| Avg tool turns per task | 11.4 turns | 3.2 turns |\n| Cumulative input tokens across loop | 168,000 | 34,000 |\n| End-to-end wall-clock latency | 41 s | 19 s |\n| Unit-test pass rate | 54% | 91% |",
+      "options": [
+        "Model S does not support prompt caching in multi-turn loops, so it pays full input price on every resent turn.",
+        "Model M uses a more efficient tokenizer, so the same code and diffs take about one fifth as many tokens.",
+        "Each turn resends the growing history, so Model S's extra turns use about 5x more input tokens and still pass fewer tests.",
+        "Model S has a lower rate limit for tool calls, so the agent waits between turns, and those waits raise both the total cost and the latency of each fix."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. Nothing in the data shows a caching difference; the turn count explains the token growth.",
+        "Incorrect. The token difference matches the turn difference, not a tokenizer difference.",
+        "Correct. In agentic loops, every failed turn re-sends the growing conversation history. Fewer turns to convergence (3.2 vs 11.4) plus a much higher pass rate (91% vs 54%) give Sonnet lower total token spend, faster end-to-end latency, and vastly lower cost per solved bug.",
+        "Incorrect. Rate limits add waiting time but do not create extra input tokens."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_018",
+      "domain": "model_selection_and_optimization",
+      "skill": "cost_diagnosis_and_optimization",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A developer enabled prompt caching on a 15,000-token system knowledge base, expecting 90% savings on repeated requests. Instead, every request's `usage` payload looks like the snippet below (`cache_creation_input_tokens: 15120`, `cache_read_input_tokens: 0`), meaning they are paying a 25% write premium on EVERY call with zero cache hits. What is the most likely bug?",
+      "artifact_md": "```json\n{\n  \"system\": [\n    {\n      \"type\": \"text\",\n      \"text\": \"Current UTC time: 2026-12-10T14:22:09Z\\nRequest ID: req_98a71f\\n\\n<knowledge_base>...15,000 tokens...</knowledge_base>\",\n      \"cache_control\": {\"type\": \"ephemeral\"}\n    }\n  ],\n  \"usage_observed_every_request\": {\n    \"input_tokens\": 142,\n    \"cache_creation_input_tokens\": 15120,\n    \"cache_read_input_tokens\": 0\n  }\n}\n```",
+      "options": [
+        "The 15,120-token block is larger than the maximum size of one cache entry, so the API writes it again on every call.",
+        "The time and request ID at the start of the cached block change the prefix on every call, so each call writes a new entry.",
+        "`cache_control` on `system` caches only `tools`; to cache the knowledge base, the breakpoint must be in `messages`.",
+        "The cache needs several identical requests to warm up before reads start, so the first hundred calls of each deployment always show cache writes only."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. There is no 10,000-token cap; large prefixes cache normally.",
+        "Correct. Prompt caching matches exact prefixes byte-for-byte from the start of the prompt. Dynamic timestamps or request IDs must be placed *after* the `cache_control` breakpoint (e.g., in an uncached trailing block or user message).",
+        "Incorrect. A breakpoint on `system` caches `tools` and `system` together.",
+        "Incorrect. The second identical request reads the cache; there is no warm-up period."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_019",
+      "domain": "model_selection_and_optimization",
+      "skill": "cost_diagnosis_and_optimization",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "An API service sends 12 static tool definitions (3,200 tokens), a static system instruction + product catalog (18,000 tokens), and a unique per-user question (120 tokens) on every request. Given Claude's prompt-cache prefix evaluation order (`tools` -> `system` -> `messages`), where should `cache_control: {\"type\": \"ephemeral\"}` be placed to cache both the tools and the catalog across all users?",
+      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=1024,\n    tools=static_twelve_tools,          # 3,200 tokens\n    system=[\n        {\"type\": \"text\", \"text\": static_instructions_and_catalog},  # 18,000 tokens\n    ],\n    messages=[{\"role\": \"user\", \"content\": unique_user_question}],     # 120 tokens\n)\n```",
+      "options": [
+        "Put `cache_control` on `unique_user_question` in `messages`, so that the whole request, question included, is cached.",
+        "Put `cache_control` on the first tool only, so that the other 11 tools and the `system` block are cached after it.",
+        "Move the question into `system[0]`, before the catalog, and put `cache_control` at the end of the `system` block.",
+        "Put `cache_control` on the static `system` block, which covers `tools` and `system`, and keep the question after it."
+      ],
+      "correct_indices": [
+        3
+      ],
+      "rationales": [
+        "Incorrect. The question changes per user, so a breakpoint after it never matches.",
+        "Incorrect. A breakpoint caches the prefix before it; content after the first tool is not covered.",
+        "Incorrect. Putting the variable question first makes every prefix unique.",
+        "Correct. Because prefix caching evaluates `tools` -> `system` -> `messages` in order, placing `cache_control` at the end of the static `system` block caches both `tools` and `system` (21,200 tokens) while keeping the dynamic user question outside the cached prefix."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_020",
+      "domain": "model_selection_and_optimization",
+      "skill": "cost_diagnosis_and_optimization",
+      "difficulty": "easy",
+      "select_count": 1,
+      "stem_md": "A developer adds `cache_control: {\"type\": \"ephemeral\"}` to a concise 420-token system prompt and runs 50 back-to-back test requests within 30 seconds. Every response succeeds with HTTP 200, yet both `cache_creation_input_tokens` and `cache_read_input_tokens` are always `0`. Why is caching not activating?",
+      "artifact_md": "```json\n{\n  \"system_block_tokens\": 420,\n  \"tools_tokens\": 0,\n  \"cache_control\": {\"type\": \"ephemeral\"},\n  \"observed_usage\": {\n    \"input_tokens\": 510,\n    \"cache_creation_input_tokens\": 0,\n    \"cache_read_input_tokens\": 0\n  }\n}\n```",
+      "options": [
+        "The 420-token prefix is below the model's minimum cacheable length (512 to 4,096 tokens), so caching is skipped silently.",
+        "Caching needs at least one tool in `tools` before a `system` block can be cached, so this request has no valid prefix.",
+        "The API reports cache tokens only after a 5-minute warm-up window, so tests in the first 30 seconds always show zeros even when the cache is in use.",
+        "`cache_control` on a one-element `system` list is ignored unless the request uses `stream=True` for the response."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. Cache breakpoints only create a cache entry when the cumulative prefix up to the breakpoint meets the model's minimum cacheable token threshold (typically 1,024 to 4,096 tokens depending on model family); shorter prefixes are silently processed uncached.",
+        "Incorrect. Tools are optional; a `system` block can be cached alone.",
+        "Incorrect. Cache tokens are reported from the first request.",
+        "Incorrect. Streaming does not affect caching."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_021",
+      "domain": "model_selection_and_optimization",
+      "skill": "cost_diagnosis_and_optimization",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "An interactive financial analyst tool shares a 40,000-token reference filing prefix. Usage telemetry shows an analyst submits 1 query roughly every 8 minutes across a 1-hour session (7 total queries in 56 minutes). Using the pricing multipliers below (as published for the model this team uses), which caching TTL minimizes total input cost for this session?",
+      "artifact_md": "| Caching Option | Write Multiplier | Read Multiplier | TTL Duration | 7 Queries Spaced 8 Min Apart (Total Prefix Cost in Base Units) |\n| --- | --- | --- | --- | --- |\n| No caching | 1.00x | — | — | `7 * 1.00 = 7.00x` |\n| Default 5-min ephemeral (`ephemeral`) | 1.25x | 0.10x | 5 min | Cache expires before every next query -> `7 * 1.25 = 8.75x` |\n| Extended 1-hour ephemeral (`ttl: \"1h\"`) | 2.00x | 0.10x | 1 hour | 1 write + 6 reads -> `2.00 + 6 * 0.10 = 2.60x` |",
+      "options": [
+        "Default 5-minute caching, because its 1.25x write price is always cheaper than the 2.00x write price of 1-hour caching.",
+        "No caching, because any gap between requests longer than 5 minutes makes prompt caching cost more than no caching.",
+        "1-hour TTL, because 8-minute gaps expire a 5-minute cache every time (8.75x), while 1 write and 6 reads cost 2.60x.",
+        "5-minute caching plus a keepalive request every 4 minutes, because keeping a cheap cache warm always beats a 1-hour TTL."
+      ],
+      "correct_indices": [
+        2
+      ],
+      "rationales": [
+        "Incorrect. The write price only matters if the entry is read; here the 5-minute entry always expires first.",
+        "Incorrect. The 1-hour TTL makes caching cheaper even with 8-minute gaps.",
+        "Correct. 1-hour TTL breaks even against uncached at just 2 reads and dramatically outperforms 5-minute TTL whenever traffic intervals exceed 5 minutes.",
+        "Incorrect. Keepalives add 14 extra requests with their own read and output costs, and the total exceeds 2.60x."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_022",
+      "domain": "model_selection_and_optimization",
+      "skill": "cost_diagnosis_and_optimization",
+      "difficulty": "hard",
+      "select_count": 1,
+      "stem_md": "A microservice has a completely static 22,000-token `system` prompt marked with `cache_control: {\"type\": \"ephemeral\"}` and receives 30 requests per second. Yet monitoring shows cache hit rates fluctuating erratically around 15%, with massive spikes in `cache_creation_input_tokens`. Inspecting the request builder below, what hidden bug is invalidating the `system` cache?",
+      "artifact_md": "```python\ndef build_tools(enabled_tool_names: set[str]) -> list[dict]:\n    # `enabled_tool_names` is a Python set whose iteration order varies across worker processes\n    return [TOOL_REGISTRY[name] for name in enabled_tool_names]\n\nresponse = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=1024,\n    tools=build_tools(TENANT_DEFAULT_TOOLS),\n    system=[{\"type\": \"text\", \"text\": STATIC_22K_SYSTEM, \"cache_control\": {\"type\": \"ephemeral\"}}],\n    messages=[{\"role\": \"user\", \"content\": query}],\n)\n```",
+      "options": [
+        "At 30 requests per second, one cache entry exceeds its concurrent read limit, so the API makes some requests write a new copy of the same prefix and pays the write premium again.",
+        "`tools` comes before `system` in the prefix, and a Python `set` gives a different tool order per process, so the prefix changes.",
+        "The `TOOL_REGISTRY` keys are lowercase, and the cache treats key case as part of the hash, so lookups miss.",
+        "A 22,000-token block is too large for one breakpoint, so the API caches only part of it and rewrites the rest."
+      ],
+      "correct_indices": [
+        1
+      ],
+      "rationales": [
+        "Incorrect. There is no per-entry concurrency limit that causes misses.",
+        "Correct. Prompt-cache prefix order is strictly `tools` -> `system` -> `messages`. Python hash randomization (`PYTHONHASHSEED`) gives each worker process a different `set` iteration order, altering the `tools` prefix and cascading a cache miss onto the entire 22k-token `system` prompt. Sorting tool names deterministically (`sorted(enabled_tool_names)`) fixes it.",
+        "Incorrect. Key case is stable; the order of the tools list is what varies.",
+        "Incorrect. Large blocks cache normally behind one breakpoint."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_023",
+      "domain": "model_selection_and_optimization",
+      "skill": "cost_diagnosis_and_optimization",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "A legal-ops team runs an overnight job every night to audit 10,000 customer agreements against the same 28,000-token regulatory playbook (non-urgent; results needed by 8:00 AM). Reviewing the batch submission sketch below, which two strategies maximize combined cost savings from Prompt Caching and the Message Batches API? Select 2.",
+      "artifact_md": "```python\nbatch_requests = [\n    {\n        \"custom_id\": f\"agreement-{doc.id}\",\n        \"params\": {\n            \"model\": \"claude-sonnet-5-5\",\n            \"max_tokens\": 1024,\n            \"system\": [\n                {\n                    \"type\": \"text\",\n                    \"text\": REGULATORY_PLAYBOOK_28K,\n                    \"cache_control\": {\"type\": \"ephemeral\", \"ttl\": \"1h\"},\n                }\n            ],\n            \"messages\": [{\"role\": \"user\", \"content\": doc.text}],\n        },\n    }\n    for doc in ten_thousand_agreements\n]\nclient.messages.batches.create(requests=batch_requests)\n```",
+      "options": [
+        "Remove `cache_control` in batch requests, because the batch discount and cache-read pricing cannot be combined.",
+        "Send each agreement as its own one-request batch, spread across the night, so that each request has a warm cache.",
+        "Keep the 28,000-token playbook as a stable cached prefix, so that the batch discount and cache-read pricing combine.",
+        "Put each agreement's `doc.id` at the top of the playbook, so that each request gets its own cache entry for auditing.",
+        "Put requests that share the playbook prefix in the same batch, and use `ttl: \"1h\"` to raise the cache hit rate."
+      ],
+      "correct_indices": [
+        2,
+        4
+      ],
+      "rationales": [
+        "Incorrect. The two discounts stack multiplicatively.",
+        "Incorrect. Tiny batches lose the efficiency of shared processing, and caching is best-effort across them.",
+        "Correct. The 50% Message Batches API discount stacks multiplicatively with prompt cache read savings (`0.5 * 0.1 = 0.05x` base input cost on cached hits).",
+        "Incorrect. A unique prefix per request prevents any cache reuse.",
+        "Correct. Because Batch API items execute asynchronously, grouping shared-prefix items together and using `1h` TTL significantly boosts cache hit rates compared to scattering requests or relying on a 5-minute TTL."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_024",
+      "domain": "model_selection_and_optimization",
+      "skill": "cost_diagnosis_and_optimization",
+      "difficulty": "medium",
+      "select_count": 1,
+      "stem_md": "A multi-turn coding chat app has a 10,000-token static `system` + repo-map prefix, and users routinely exchange 20+ turns within a 10-minute session. Currently only the `system` block has a `cache_control` breakpoint, so turns 1–19 are re-billed at full uncached input rates on every new user turn. How should the team configure breakpoints to incrementally cache the growing conversation?",
+      "artifact_md": "```json\n{\n  \"system\": [\n    {\"type\": \"text\", \"text\": \"...10k static repo map...\", \"cache_control\": {\"type\": \"ephemeral\"}}\n  ],\n  \"messages\": [\n    {\"role\": \"user\", \"content\": \"Turn 1...\"},\n    {\"role\": \"assistant\", \"content\": \"Reply 1...\"},\n    {\"role\": \"user\", \"content\": \"Turn 2...\"},\n    {\"role\": \"assistant\", \"content\": \"Reply 2...\"},\n    {\"role\": \"user\", \"content\": \"Turn 3 (new)...\"}\n  ]\n}\n```",
+      "options": [
+        "Keep the `system` breakpoint and add one breakpoint on the latest stable turn, moving it forward each turn (4 max).",
+        "Add `cache_control` to every message in the conversation, so that each of the 20+ turns gets its own cache entry for later reads.",
+        "Remove the `system` breakpoint and put `cache_control` on Turn 1 only, because that turn starts the conversation.",
+        "Copy the whole `messages` array into `system` each turn, so that the existing breakpoint covers the full history."
+      ],
+      "correct_indices": [
+        0
+      ],
+      "rationales": [
+        "Correct. Moving one rolling breakpoint to the latest turn (while keeping a static breakpoint on `system` / `tools`) caches the growing conversation history incrementally on every turn without exceeding the API's 4-breakpoint maximum.",
+        "Incorrect. The API allows at most 4 breakpoints per request.",
+        "Incorrect. This caches only the start of the conversation, not the growing history.",
+        "Incorrect. Changing `system` each turn invalidates the cache entirely."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    },
+    {
+      "id": "opt_025",
+      "domain": "model_selection_and_optimization",
+      "skill": "cost_diagnosis_and_optimization",
+      "difficulty": "hard",
+      "select_count": 2,
+      "stem_md": "An engineer building a multi-tenant research assistant gets an HTTP 400 validation error on the prompt-caching configuration below, which mixes `5m` and `1h` TTLs across `tools`, `system`, and `messages`. Which two defects in this configuration MUST be fixed? Select 2.",
+      "artifact_md": "```json\n{\n  \"tools_breakpoints\": [\n    {\"location\": \"tools[-1]\", \"cache_control\": {\"type\": \"ephemeral\"}}\n  ],\n  \"system_breakpoints\": [\n    {\"location\": \"system[0] (global rules)\", \"cache_control\": {\"type\": \"ephemeral\", \"ttl\": \"1h\"}},\n    {\"location\": \"system[1] (tenant docs)\", \"cache_control\": {\"type\": \"ephemeral\", \"ttl\": \"1h\"}}\n  ],\n  \"messages_breakpoints\": [\n    {\"location\": \"messages[0] (uploaded PDF)\", \"cache_control\": {\"type\": \"ephemeral\"}},\n    {\"location\": \"messages[-1] (latest turn)\", \"cache_control\": {\"type\": \"ephemeral\"}}\n  ]\n}\n```",
+      "options": [
+        "Change `\"type\": \"ephemeral\"` to `\"type\": \"persistent\"` on the 1-hour blocks, because `ephemeral` means 5 minutes only.",
+        "Fix the TTL order: 1-hour breakpoints must come before 5-minute ones, so `tools[-1]` cannot be 5 minutes ahead of `system`.",
+        "Reduce the number of `cache_control` breakpoints from 5 to at most 4, which is the maximum allowed in one request.",
+        "Remove `cache_control` from `messages[0]`, because `document` blocks that contain PDFs cannot be cached.",
+        "Use the same TTL on every breakpoint, because one request cannot mix 1-hour and 5-minute cache entries."
+      ],
+      "correct_indices": [
+        1,
+        2
+      ],
+      "rationales": [
+        "Incorrect. `ephemeral` is the only type; `ttl: \"1h\"` selects the longer lifetime.",
+        "Correct. In prefix order (`tools` -> `system` -> `messages`), a shorter-TTL (`5m`) cache breakpoint cannot precede a longer-TTL (`1h`) cache breakpoint; `tools[-1]` must use `1h` (or be merged into the `system` `1h` breakpoint).",
+        "Correct. The request defines 5 `cache_control` breakpoints (1 in `tools`, 2 in `system`, 2 in `messages`), exceeding the strict limit of 4 explicit breakpoints per request.",
+        "Incorrect. Document blocks can be cached.",
+        "Incorrect. Mixing is allowed when longer TTLs come first."
+      ],
+      "is_unscored_eligible": true,
+      "source": "seed-v1"
+    }
+  ]
+}

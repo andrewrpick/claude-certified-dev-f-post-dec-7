@@ -45,7 +45,7 @@ def test_sample_drill_questions_filtering_and_lengths(mem_db: sqlite3.Connection
     sample_skill_hard = sample_drill_questions(
         mem_db,
         domains=["agents_and_workflows"],
-        skills=["agent_trace_diagnosis"],
+        skills=["agent_pattern_diagnosis"],
         difficulties=["hard"],
         length=5,
         rng=random.Random(7),
@@ -53,7 +53,7 @@ def test_sample_drill_questions_filtering_and_lengths(mem_db: sqlite3.Connection
     assert len(sample_skill_hard) >= 1
     assert all(
         q.domain == "agents_and_workflows"
-        and q.skill == "agent_trace_diagnosis"
+        and q.skill == "agent_pattern_diagnosis"
         and q.difficulty == "hard"
         for q in sample_skill_hard
     )

@@ -36,6 +36,7 @@ class SkillSpec:
 @dataclass(frozen=True)
 class DomainSpec:
     id: str
+    number: int
     name: str
     weight: float
     scored_item_count: int
@@ -52,6 +53,7 @@ def load_taxonomy(path: Path = DEFAULT_TAXONOMY_PATH) -> tuple[DomainSpec, ...]:
         domains.append(
             DomainSpec(
                 id=entry["id"],
+                number=int(entry["number"]),
                 name=entry["name"],
                 weight=float(entry["weight"]),
                 scored_item_count=int(entry["scored_item_count"]),

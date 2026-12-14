@@ -1,10 +1,10 @@
 ---
-title: "Domain 8: Security and Safety (8%)"
+title: "Domain 7: Security and Safety (8%)"
 domain: security_and_safety
 summary: "Prompt injection defenses and deterministic guardrails, least-privilege tool access and security hooks, and secret/key management."
 ---
 
-# Domain 8: Security and Safety (8% — ~5 Scored Items)
+# Domain 7: Security and Safety (8% — ~5 Scored Items)
 
 Security and Safety questions test a single foundational principle across prompts, tools, hooks, and credentials: **an LLM is a probabilistic component, never a security boundary.** Every high-impact invariant—authorization, tenant isolation, filesystem boundaries, outbound egress, and secret handling—must be enforced **deterministically** outside the model.
 
@@ -12,7 +12,7 @@ Security and Safety questions test a single foundational principle across prompt
 
 ---
 
-<!-- skill: prompt_injection_and_guardrails -->
+<!-- skill: prompt_injection_and_jailbreak_defense -->
 
 ## 1. Prompt Injection Defense and Deterministic Guardrails
 
@@ -74,7 +74,7 @@ response = client.messages.create(
 
 ---
 
-<!-- skill: least_privilege_and_hooks -->
+<!-- skill: deterministic_guardrails_and_least_privilege -->
 
 ## 2. Least-Privilege Tool Access and Security Enforcement Hooks
 
@@ -140,7 +140,7 @@ def safe_search_logs(pattern: str, filename: str) -> str:
 
 ---
 
-<!-- skill: secret_and_key_management -->
+<!-- skill: api_key_and_credential_handling -->
 
 ## 3. API Key Management, Credential Isolation, and Safe Logging
 
