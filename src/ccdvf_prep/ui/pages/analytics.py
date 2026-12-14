@@ -23,7 +23,8 @@ def render_analytics_page() -> None:
     render_page_header(
         "Analytics Dashboard",
         (
-            f"Track simulated scaled scores against the {PASSING_SCORE} passing mark "
+            "Track estimated scaled scores (linear mapping, not the official conversion) "
+            f"against the {PASSING_SCORE} passing mark "
             f"({TARGET_SCORE}+ target) and monitor pacing against the {TARGET_PACE_SEC}s/Q budget."
         ),
         eyebrow="Insights · Readiness & Pacing",
@@ -89,7 +90,7 @@ def render_analytics_page() -> None:
         )
         apply_anthropic_plotly_theme(fig_trend, height=360)
         fig_trend.update_layout(
-            yaxis={"range": [100, 1020], "title": "Simulated Scaled Score (100–1,000)"},
+            yaxis={"range": [100, 1020], "title": "Estimated Scaled Score (100–1,000)"},
             xaxis={"title": "Completed Full Mocks"},
             margin={"l": 45, "r": 25, "t": 24, "b": 45},
         )

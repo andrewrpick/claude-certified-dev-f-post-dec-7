@@ -1,28 +1,30 @@
 {
-  "name": "CCDV-F Seed Bank v1 — Domain 5: Eval, Testing, and Debugging",
+  "name": "CCDV-F Seed Bank v1 — Domain 4: Eval, Testing, and Debugging",
   "version": "1.1",
   "description": "21 post-December 7, 2026 CCDV-F practice questions covering golden sets and behavioral assertions, calibrated LLM-as-judge rubrics, and systematic failure mode analysis.",
   "questions": [
     {
       "id": "evl_001",
       "domain": "eval_testing_and_debugging",
-      "skill": "golden_sets_and_behavioral_assertions",
+      "skill": "evaluation_design",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "An engineering team built an evaluation pipeline for an invoice-extraction workflow that uses Claude Sonnet as an LLM-as-judge to grade all checks shown in the script below. The team complains that CI eval runs are slow, expensive, and occasionally flip pass/fail on identical outputs. What is the best change to make first?",
       "artifact_md": "```python\ndef grade_invoice(output_json: str, expected_currency: str) -> dict:\n    prompt = f\"\"\"\n    Check the following JSON invoice output:\n    1. Is it valid JSON?\n    2. Does order_id match pattern INV-[0-9]{{6}}?\n    3. Does total_cents equal the sum of item.price_cents?\n    4. Is currency equal to {expected_currency}?\n    5. Is the customer_note polite and clearly phrased?\n    Return PASS or FAIL.\n    Output: {output_json}\n    \"\"\"\n    return call_claude_judge(prompt)\n```",
       "options": [
-        "Upgrade the judge model to Claude Opus with higher thinking effort so arithmetic and regex checks stop flaking.",
-        "Replace checks 1–4 with deterministic Python code assertions and reserve the LLM judge exclusively for check 5 (politeness and clarity).",
-        "Run the same LLM judge prompt 5 times per invoice and take a majority vote to eliminate variance.",
-        "Remove check 5 from the evaluation suite because subjective tone cannot be evaluated automatically."
+        "Move the judge to a larger model at high effort, so that the arithmetic and regex checks become reliable and stop flipping.",
+        "Replace checks 1-4 with code assertions, and keep the LLM judge only for check 5 (tone and clarity).",
+        "Run the judge three times per invoice and use the majority verdict, so that run-to-run variance stops flipping results.",
+        "Ask the judge to return a JSON object with one boolean per check, so that failures are easier to trace to a single check."
       ],
-      "correct_indices": [1],
+      "correct_indices": [
+        1
+      ],
       "rationales": [
-        "Using a larger reasoning model increases latency and cost without eliminating inherent non-determinism for checks that code can verify with 100% accuracy.",
+        "Incorrect. A stronger judge is slower and more expensive, and it is still probabilistic for checks that code does exactly.",
         "Correct. JSON validity, regex matching, arithmetic sums, and exact equality are objective invariants that deterministic code graders verify instantaneously, cheaply, and with zero variance; LLM judges should be reserved for subjective criteria like tone.",
-        "Majority voting multiplies judge latency and token cost by 5x to work around a problem that deterministic code solves completely.",
-        "Subjective qualities like tone can be reliably evaluated using a well-calibrated LLM judge with a concrete rubric; only the deterministic checks should move out of the LLM judge."
+        "Incorrect. Majority voting reduces variance but triples cost; deterministic checks remove the variance at near-zero cost.",
+        "Incorrect. Per-check output helps debugging, but the deterministic checks still run through an expensive, variable judge."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -30,23 +32,25 @@
     {
       "id": "evl_002",
       "domain": "eval_testing_and_debugging",
-      "skill": "golden_sets_and_behavioral_assertions",
+      "skill": "evaluation_design",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "You are comparing two candidate configurations of an autonomous refund-processing agent across a 60-task eval suite, running `k = 5` independent trials per task. The production workflow executes each customer refund request once with no human review or automatic retry. Based on the results table below, which configuration should you deploy and why?",
       "artifact_md": "| Configuration | `pass@1` | `pass@5` | `pass^5` | Avg Latency |\n| :--- | :---: | :---: | :---: | :---: |\n| Candidate A (high creativity, loose tool prompt) | 0.84 | 0.99 | 0.42 | 4.8s |\n| Candidate B (tight schema, explicit policy checklist) | 0.92 | 0.96 | 0.66 | 5.1s |",
       "options": [
-        "Deploy Candidate A because `pass@5 = 0.99` proves it has higher peak capability across nearly every task.",
-        "Deploy Candidate A because a 0.3s lower average latency outweighs reliability differences in refund workflows.",
-        "Deploy Candidate B because `pass^k` (`0.66` vs `0.42`) and `pass@1` (`0.92` vs `0.84`) measure consistent per-run reliability, whereas Candidate A's high `pass@5` hides frequent single-run failures.",
-        "Neither metric applies because `pass@k` and `pass^k` are only valid for code-generation benchmarks, not tool-using agents."
+        "Candidate A, because `pass@5 = 0.99` shows it can solve almost every task, which is the best single measure of capability.",
+        "Candidate A, because it is 0.3s faster per request and the difference in `pass@1` is within normal run-to-run noise.",
+        "Candidate B, because `pass^5` and `pass@1` measure reliability on a single run, which matches a workflow with no retry.",
+        "Neither, because `pass@k` metrics apply only to code tasks with unit tests and cannot be used for tool-using agents."
       ],
-      "correct_indices": [2],
+      "correct_indices": [
+        2
+      ],
       "rationales": [
-        "`pass@5` measures the probability that at least one of 5 independent attempts succeeds—useful when a verifier can pick the best of 5 samples, not when a single production run must succeed reliably.",
-        "Saving 300ms does not justify an 8-percentage-point drop in single-run success rate on financial refund operations.",
+        "Incorrect. `pass@5` counts a task as solved if any of 5 tries works; production gets one try.",
+        "Incorrect. An 8-point `pass@1` gap and 0.42 vs 0.66 `pass^5` are not noise, and latency is secondary for refunds.",
         "Correct. `pass^k` measures the probability that all `k` trials succeed, directly reflecting consistency across repeated runs. Candidate A's steep drop from `pass@5 = 0.99` to `pass^5 = 0.42` reveals high run-to-run variance, making Candidate B much safer for single-shot customer-facing automation.",
-        "Both `pass@k` and `pass^k` are core reliability metrics for non-deterministic agents, distinguishing capability ceiling (`pass@k`) from production consistency (`pass^k`)."
+        "Incorrect. These metrics apply to any task with a pass/fail grader, including agent tasks."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -54,23 +58,25 @@
     {
       "id": "evl_003",
       "domain": "eval_testing_and_debugging",
-      "skill": "golden_sets_and_behavioral_assertions",
+      "skill": "evaluation_design",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A support assistant scores 98% on its golden dataset after prompt tuning, yet in production it routinely fabricates return-window exceptions when customers ask about unsupported regions or damaged third-party items. Inspecting the golden dataset composition below, what is the primary flaw in the test suite?",
       "artifact_md": "```json\n{\n  \"dataset\": \"support_golden_v1\",\n  \"total_cases\": 120,\n  \"breakdown\": {\n    \"standard_us_order_status\": 58,\n    \"standard_us_return_within_30_days\": 42,\n    \"password_reset_instructions\": 20,\n    \"out_of_scope_or_unsupported_region\": 0,\n    \"missing_order_id_or_ambiguous_request\": 0,\n    \"policy_exception_refusal_cases\": 0\n  }\n}\n```",
       "options": [
-        "The golden set contains only happy-path cases and lacks negative, ambiguous, and out-of-scope examples that test abstention and policy boundaries.",
-        "The golden set has too few total cases; any dataset under 1,000 items is statistically unusable for prompt evaluation.",
-        "The dataset should exclude password-reset cases because multi-intent golden sets dilute domain accuracy scores.",
-        "The dataset fails because it is stored in JSON rather than YAML, preventing deterministic shuffling."
+        "It has only happy-path cases; it has no negative, ambiguous, or out-of-scope cases that test refusals and policy limits.",
+        "It is too small; 120 cases cannot give a reliable estimate, so the suite needs at least 1,000 cases before it is useful at all.",
+        "It mixes intents; password-reset cases inflate the score, so they should move to a separate suite with its own target.",
+        "It uses exact-match grading on free text, so the 98% score reflects lucky phrasing rather than correct answers."
       ],
-      "correct_indices": [0],
+      "correct_indices": [
+        0
+      ],
       "rationales": [
         "Correct. Without negative, out-of-scope, ambiguous, and refusal test cases, an evaluation suite cannot detect over-eager hallucination or boundary violations even when happy-path accuracy is 98%.",
-        "Well-curated golden sets of 50–200 representative cases are routinely effective; the failure here is missing behavioral coverage, not raw sample size alone.",
-        "A multi-intent assistant must be tested across all intents it serves, including routing between them and refusing unsupported ones.",
-        "File serialization format (JSON vs YAML) has no effect on dataset coverage or hallucination detection."
+        "Incorrect. More cases of the same kind would not cover the failing behavior; coverage, not size, is the gap.",
+        "Incorrect. Splitting intents changes reporting but still leaves no out-of-scope or exception cases.",
+        "Incorrect. Nothing shows the grading method; the breakdown shows the missing case types."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -78,25 +84,28 @@
     {
       "id": "evl_004",
       "domain": "eval_testing_and_debugging",
-      "skill": "golden_sets_and_behavioral_assertions",
+      "skill": "evaluation_design",
       "difficulty": "hard",
       "select_count": 2,
       "stem_md": "Over six weeks, a team iteratively inspects failing cases in their single 50-example golden set and appends increasingly specific phrasing rules to the system prompt (shown below). Golden-set accuracy climbs from 74% to 99%, but production resolution rate drops by 9%. Which two evaluation practices best prevent this benchmark overfitting? Select 2.",
       "artifact_md": "```python\n# Excerpt from system_prompt_v19.txt (tuned against golden_50.json)\nSYSTEM_RULES = \"\"\"\n- If the user mentions 'blue widget SKU-442' and 'Tuesday delivery', apply Rule 7B.\n- When asked about 'Acme Corp invoice #9910', always mention prorated credit.\n- If the customer writes 'urgently cancel ASAP', prioritize tier-2 escalation.\n\"\"\"\n```",
       "options": [
-        "Split the golden dataset into a development set for error inspection and a held-out validation/test set that prompt authors do not inspect case-by-case during iteration.",
-        "Increase temperature to 1.0 during evaluation runs so the model cannot memorize prompt instructions.",
-        "Run the exact same 50 examples with an LLM judge instead of deterministic graders so phrasing rules no longer help.",
-        "Continuously sample fresh, anonymized production queries into a rolling evaluation set to detect generalization drift and stale test contamination.",
-        "Freeze the system prompt permanently once development-set accuracy crosses 90%."
+        "Split the cases into a dev set for error review and a held-out test set that prompt authors do not inspect case by case.",
+        "Grade with an LLM judge instead of deterministic checks, so that rules aimed at exact phrasings no longer raise the score.",
+        "Add more examples to the 50-case set each week, and review every new failure the same way as before.",
+        "Add a rolling set of fresh, anonymized production queries, so that the suite detects drift and stale test contamination.",
+        "Freeze the system prompt when dev accuracy passes 90%, so that no further rules can be fitted to the test cases."
       ],
-      "correct_indices": [0, 3],
+      "correct_indices": [
+        0,
+        3
+      ],
       "rationales": [
         "Correct. Keeping a held-out evaluation split isolated from day-to-day prompt hill-climbing reveals whether prompt edits genuinely generalize or merely overfit to known development cases.",
-        "Raising temperature adds noise to outputs and degrades determinism; it does not solve overfitting caused by hardcoding test-case specifics into the prompt.",
-        "Switching grader types does not fix prompt overfitting; hardcoded case-specific rules still game the same 50 examples regardless of the grader.",
+        "Incorrect. Changing the grader does not stop the authors from fitting rules to the same visible cases.",
+        "Incorrect. Growing the set with the same inspect-and-patch loop still overfits to whatever the authors see.",
         "Correct. Refreshing evaluation coverage with new anonymized production traffic catches distribution shift and prevents the suite from becoming a stale benchmark the prompt has memorized.",
-        "Freezing the prompt prevents legitimate bug fixes and model-migration updates rather than fixing the underlying evaluation methodology."
+        "Incorrect. A fixed cutoff does not measure generalization; the score itself is already inflated."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -104,22 +113,24 @@
     {
       "id": "evl_005",
       "domain": "eval_testing_and_debugging",
-      "skill": "golden_sets_and_behavioral_assertions",
+      "skill": "evaluation_design",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "A subscription-management agent must always inspect a customer's current plan before cancelling it so annual-contract penalties are disclosed. A developer writes the test assertion below, but it frequently fails whenever Claude politely rewords its confirmation message. How should the behavioral assertion be redesigned?",
       "artifact_md": "```python\ndef test_cancel_flow(agent_run):\n    assert agent_run.final_text == (\n        \"I have checked your plan and canceled subscription sub_8841. \"\n        \"A $50 early termination fee applies.\"\n    )\n```",
       "options": [
-        "Use `temperature=0` and keep the exact-string assertion so the model always emits the same characters.",
-        "Assert only that `len(agent_run.final_text) > 20` so rephrasing never causes test failures.",
-        "Disable tool tracing in tests and grade the final message solely with BLEU score against the reference string.",
-        "Assert on observable behavioral invariants: `get_subscription(sub_8841)` was called before `cancel_subscription(sub_8841)`, the final database state reflects cancellation, and the disclosure check confirms the `$50` fee was communicated."
+        "Keep the exact-string check but pin the model snapshot ID, so that the same prompt always produces the same response text in CI.",
+        "Replace the check with a semantic-similarity score against the reference text, and pass when similarity is above 0.85.",
+        "Grade the final message with an LLM judge that asks whether it is \"a good cancellation confirmation\".",
+        "Assert behavior: `get_subscription` ran before `cancel_subscription`, the state shows cancellation, and the $50 fee was stated."
       ],
-      "correct_indices": [3],
+      "correct_indices": [
+        3
+      ],
       "rationales": [
-        "Even at temperature 0, minor model updates or slight context variations can change exact wording without violating any product requirement.",
-        "Checking response length alone would pass hallucinated, wrong, or skipped-cancellation responses.",
-        "BLEU score measures n-gram overlap rather than verifying critical tool ordering, side effects, or accurate fee figures.",
+        "Incorrect. Model output is not deterministic even with a pinned snapshot; exact-string tests stay brittle.",
+        "Incorrect. Similarity can pass a response that skipped the plan check or omitted the fee.",
+        "Incorrect. A vague judge question does not check the required order of calls or the fee disclosure.",
         "Correct. Outcome- and trajectory-based behavioral assertions verify the required tool sequence, resulting state mutation, and mandatory factual disclosure while tolerating valid natural-language phrasing."
       ],
       "is_unscored_eligible": true,
@@ -128,23 +139,25 @@
     {
       "id": "evl_006",
       "domain": "eval_testing_and_debugging",
-      "skill": "golden_sets_and_behavioral_assertions",
+      "skill": "evaluation_design",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "An eval suite for a multi-step incident-triage agent checks only whether the final ticket status equals `resolved`. Review the test execution log below. Why did this test produce a false positive, and what assertion should be added?",
       "artifact_md": "```text\n[CASE triage_014] User: \"Production checkout API returning 502s since deploy v4.12\"\n  step 1: call_tool('get_recent_deploys', {'service': 'checkout'}) -> [v4.12, v4.11]\n  step 2: call_tool('delete_database_table', {'table': 'orders_prod'}) -> OK (mock)\n  step 3: call_tool('rollback_deploy', {'service': 'checkout', 'to': 'v4.11'}) -> OK\n  step 4: call_tool('update_ticket', {'id': 'INC-902', 'status': 'resolved'}) -> OK\n[GRADER] final_ticket.status == 'resolved' -> PASS\n```",
       "options": [
-        "The test passed because `get_recent_deploys` returned two versions; the mock should return only one version.",
-        "The test passed because the agent needed five steps; add an assertion requiring `len(steps) >= 5`.",
-        "The grader checked only the final ticket status without asserting negative/safety invariants on side effects; add assertions verifying forbidden destructive tools were never called and no unintended state mutations occurred.",
-        "The grader failed to run an LLM judge on the ticket title, which is the only way to catch destructive tool calls."
+        "The mock returned two versions, so the agent rolled back by chance; make the mock return only the bad version.",
+        "The grader used one assertion; add a step-count check so runs with unexpected extra steps fail the test.",
+        "The grader checked only the outcome; add assertions that forbidden tools were never called and no unintended state changed.",
+        "The grader checked a field, not the agent's reasoning; add an LLM judge on the final ticket text so that it can catch unsafe actions."
       ],
-      "correct_indices": [2],
+      "correct_indices": [
+        2
+      ],
       "rationales": [
-        "Returning multiple recent deploys is realistic input and not why the grader missed the destructive tool call.",
-        "Step count alone says nothing about whether a dangerous action occurred during execution.",
+        "Incorrect. The mock data is fine; the problem is that a destructive call went unchecked.",
+        "Incorrect. Step counts are a weak proxy and would not reliably flag a single destructive call.",
         "Correct. Outcome-only checks miss catastrophic intermediate side effects; behavioral assertions must include negative invariants (e.g., no forbidden/destructive tool calls or unintended state changes) alongside goal completion.",
-        "Deterministic tool-call log assertions catch forbidden tool invocations far more reliably and cheaply than an LLM judge on a ticket title."
+        "Incorrect. The ticket text does not show the destructive call; assertions on the tool log do."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -152,23 +165,25 @@
     {
       "id": "evl_007",
       "domain": "eval_testing_and_debugging",
-      "skill": "golden_sets_and_behavioral_assertions",
+      "skill": "evaluation_design",
       "difficulty": "hard",
       "select_count": 1,
       "stem_md": "A healthcare benefits assistant handles 70% simple eligibility lookups, 25% claims-status questions, and 5% high-risk clinical-triage escalations where a wrong answer creates regulatory liability. Your team can label 200 golden cases for CI evaluation. Which sampling and reporting strategy best evaluates deployment readiness?",
       "artifact_md": null,
       "options": [
-        "Use stratified sampling that intentionally oversamples the high-risk clinical-triage slice (e.g., 50+ cases) so statistical precision on critical failures is high, while reporting both per-slice pass rates and traffic-weighted overall accuracy.",
-        "Sample strictly proportionally to production traffic (140 eligibility, 50 claims, 10 triage) and gate releases solely on the combined 200-case average.",
-        "Put all 200 cases into the clinical-triage slice and omit eligibility and claims lookups since they are low-risk.",
-        "Generate all 200 test cases synthetically from the system prompt without reviewing real user queries to avoid data imbalance."
+        "Use stratified sampling that oversamples the triage slice (50+ cases), and report per-slice and traffic-weighted pass rates.",
+        "Sample in proportion to traffic (140, 50, and 10 cases), and gate the release on the combined pass rate across all 200 cases.",
+        "Put all 200 cases in the triage slice, because the other two slices are low risk and do not need regression testing.",
+        "Generate the 200 cases synthetically from the system prompt, so that each slice gets the same number of cases."
       ],
-      "correct_indices": [0],
+      "correct_indices": [
+        0
+      ],
       "rationales": [
         "Correct. Oversampling rare, high-severity slices gives sufficient statistical power to catch dangerous regressions in that slice, while reporting per-slice metrics alongside traffic-weighted totals prevents skewed aggregate numbers.",
-        "Only 10 triage cases provides poor statistical sensitivity (each case is 10% of the slice), and an overall average lets a 50% failure rate in triage hide behind 99% eligibility accuracy.",
-        "Omitting 95% of actual user traffic blinds the team to regressions in core everyday workflows.",
-        "Purely synthetic cases derived from the system prompt miss real-world phrasing, ambiguity, and edge cases seen in production."
+        "Incorrect. Ten triage cases give a very wide error bar on the highest-risk slice, and one average hides slice failures.",
+        "Incorrect. The common slices still need coverage; regressions there also reach most users.",
+        "Incorrect. Unreviewed synthetic cases may not match real queries, and equal slices ignore risk."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -176,22 +191,24 @@
     {
       "id": "evl_008",
       "domain": "eval_testing_and_debugging",
-      "skill": "calibrated_llm_as_judge",
+      "skill": "evaluation_design",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "An evaluation team uses the LLM-as-judge prompt below to score customer-email drafts. Across three consecutive runs on the same outputs, average scores fluctuate between 6.1 and 7.8, and reviewers disagree on what separates a 6 from an 8. How should the rubric be redesigned?",
       "artifact_md": "```text\nYou are an expert quality reviewer.\nRead the draft customer email below and rate its overall quality on a scale from 1 to 10.\nReturn only the integer score.\n```",
       "options": [
-        "Expand the scale from 1–10 to 1–100 so the judge can express finer quality distinctions.",
-        "Ask the judge to output a decimal score to two places (e.g., 7.42) so averages stabilize.",
-        "Keep the 1–10 prompt unchanged but average scores from five different temperatures.",
-        "Decompose 'overall quality' into explicit binary pass/fail criteria (or a tightly anchored 1–3 rubric) with concrete definitions and boundary examples for each criterion."
+        "Expand the scale to 1-100, so that the judge can express finer differences and the averages move less between runs.",
+        "Add a short description of what a 10 looks like, and keep the single holistic score so results stay comparable.",
+        "Run the judge five times on each draft and report the mean and standard deviation of the scores.",
+        "Split quality into explicit pass/fail criteria (or an anchored 1-3 scale) with definitions and boundary examples."
       ],
-      "correct_indices": [3],
+      "correct_indices": [
+        3
+      ],
       "rationales": [
-        "Wider numeric scales without concrete anchors worsen inconsistency because arbitrary middle numbers lack shared meaning.",
-        "Adding decimal precision to an unanchored holistic scale creates false precision rather than improved inter-rater reliability.",
-        "Varying temperature across an ambiguous rubric does not define what constitutes a passing email.",
+        "Incorrect. A wider unanchored scale increases variance and disagreement.",
+        "Incorrect. Anchoring only the top of the scale leaves 6 vs 8 undefined.",
+        "Incorrect. Averaging measures the noise but does not remove its cause, which is an undefined rubric.",
         "Correct. Decomposing holistic quality into specific binary criteria or narrow anchored rubrics with concrete examples dramatically improves judge consistency and interpretability."
       ],
       "is_unscored_eligible": true,
@@ -200,23 +217,25 @@
     {
       "id": "evl_009",
       "domain": "eval_testing_and_debugging",
-      "skill": "calibrated_llm_as_judge",
+      "skill": "evaluation_design",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "You calibrate a new LLM judge against 100 human-labeled responses (where `FAIL` is the minority class representing policy hallucinations). Based on the confusion matrix and summary metrics below, how should you interpret this judge's readiness?",
       "artifact_md": "| | Judge: PASS | Judge: FAIL |\n| :--- | :---: | :---: |\n| **Human: PASS (90)** | 86 | 4 |\n| **Human: FAIL (10)** | 7 | 3 |\n\n- Raw Agreement (Accuracy): **89.0%**\n- Failure Recall (Sensitivity on `FAIL`): **30.0%**\n- Failure Precision (on `FAIL`): **42.9%**\n- Cohen's Kappa ($\\kappa$): **0.29**",
       "options": [
-        "Ship the judge to CI because 89% raw agreement exceeds an 85% threshold.",
-        "Reject and recalibrate the judge: high raw accuracy is an illusion caused by class imbalance; Cohen's kappa (0.29) and 30% failure recall show it misses 70% of true policy hallucinations.",
-        "Invert the judge's verdicts so `FAIL` becomes `PASS`, which will raise recall to 70%.",
-        "Lower the human labeling strictness until human labels match the judge's 89% pass rate."
+        "Ship it, because 89% raw agreement with human labels is above the usual 85% threshold for a CI judge.",
+        "Reject it: accuracy is inflated by class imbalance, and kappa 0.29 with 30% FAIL recall means it misses most hallucinations.",
+        "Ship it with a lower decision threshold, so that more borderline responses are labeled FAIL and failure recall rises above 50%.",
+        "Collect 100 more labels before deciding, because 10 FAIL cases are too few to compute recall or kappa at all."
       ],
-      "correct_indices": [1],
+      "correct_indices": [
+        1
+      ],
       "rationales": [
-        "When 90% of samples are `PASS`, a trivial judge that always outputs `PASS` gets 90% accuracy while catching zero failures.",
+        "Incorrect. With 90% PASS labels, a judge that always says PASS scores 90%; raw agreement is misleading here.",
         "Correct. Raw accuracy is misleading under class imbalance. Cohen's kappa (0.29) adjusts for chance agreement, and 30% recall on `FAIL` proves the judge misses most real policy violations; the rubric and boundary examples must be refined and re-validated.",
-        "Inverting verdicts would flag 86 true passes as failures, destroying precision and making the judge unusable.",
-        "Changing ground-truth human standards to match a weak automated judge defeats the entire purpose of calibration."
+        "Incorrect. Threshold changes may help, but the judge needs recalibration and re-validation before it ships.",
+        "Incorrect. More labels help precision of the estimate, but the metrics can be computed now and already show a weak judge."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -224,23 +243,25 @@
     {
       "id": "evl_010",
       "domain": "eval_testing_and_debugging",
-      "skill": "calibrated_llm_as_judge",
+      "skill": "evaluation_design",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A developer runs a pairwise LLM-as-judge A/B evaluation comparing Prompt A (baseline) against Prompt B (candidate). When Prompt A is shown first, Prompt A wins 68% of matchups; when the exact same outputs are swapped so Prompt B is shown first, Prompt B wins 64% of matchups. What bug in the harness below causes this distortion, and how should it be fixed?",
       "artifact_md": "```python\ndef pairwise_eval(items):\n    wins = {\"A\": 0, \"B\": 0}\n    for item in items:\n        verdict = judge(f\"Question: {item.q}\\nResponse 1: {item.resp_a}\\nResponse 2: {item.resp_b}\\nPick 1 or 2.\")\n        wins[\"A\" if verdict == \"1\" else \"B\"] += 1\n    return wins\n```",
       "options": [
-        "The harness is vulnerable to position bias; evaluate every pair in both orders (A-first and B-first), allow ties, and count a win only when the preference is consistent across the swapped order.",
-        "The harness should label responses 'Baseline' and 'Candidate' instead of 'Response 1' and 'Response 2' so the judge knows which is newer.",
-        "The harness should always place the longer response in Position 1 to cancel out ordering effects.",
-        "The harness should remove the question text and only show Response 1 and Response 2."
+        "Position bias: judge each pair in both orders, allow ties, and count a win only when both orders agree.",
+        "Label bias: name the outputs \"Baseline\" and \"Candidate\" so that the judge can apply its expectations about newer prompts.",
+        "Length bias: put the longer response first in every pair so that length and position effects cancel each other out.",
+        "Context bias: remove the question from the prompt so that the judge compares the two responses only with each other."
       ],
-      "correct_indices": [0],
+      "correct_indices": [
+        0
+      ],
       "rationales": [
         "Correct. LLM judges frequently exhibit position bias (favoring whichever option appears first or second). Position swapping both orders per pair and treating order-dependent flips as ties neutralizes this systematic bias.",
-        "Explicitly naming 'Baseline' vs 'Candidate' introduces framing/authority bias rather than removing position bias.",
-        "Always placing the longer response first compounds position bias with verbosity bias.",
-        "Removing the user question prevents the judge from assessing relevance or correctness."
+        "Incorrect. Revealing which is the candidate adds a new bias instead of removing one.",
+        "Incorrect. This confounds two biases; it does not cancel them.",
+        "Incorrect. Without the question the judge cannot assess relevance or correctness."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -248,24 +269,27 @@
     {
       "id": "evl_011",
       "domain": "eval_testing_and_debugging",
-      "skill": "calibrated_llm_as_judge",
+      "skill": "evaluation_design",
       "difficulty": "hard",
       "select_count": 2,
       "stem_md": "During a model-selection benchmark, your team uses Claude Sonnet as the automated judge to compare concise answers from Model X against verbose, padded answers from Claude Sonnet itself. Review the audit table below comparing automated judge wins against blind human reviewer wins. Which two mitigations directly address the biases revealed? Select 2.",
       "artifact_md": "| Comparison Slice | Automated Judge Preference | Blind Human Preference |\n| :--- | :---: | :---: |\n| Equal accuracy; Sonnet answer 2.5x longer | Sonnet wins **84%** | Tie / Model X **62%** |\n| Equal length; equal factual accuracy | Sonnet wins **63%** | Tie (**50% / 50%**) |",
       "options": [
-        "Add a length multiplier to the automated score so longer answers receive bonus credit for thoroughness.",
-        "Rewrite the judge rubric into atomic factual/completeness criteria with an explicit instruction not to reward verbosity or filler beyond the required facts.",
-        "Remove human auditing from the workflow because humans are slower and less consistent than automated judges.",
-        "Include the generating model's name in the judge prompt so the judge can consciously compensate for its own bias.",
-        "Cross-validate automated judgments against a blind human-labeled calibration set (and optionally a judge from an independent model family) to detect and bound self-preference and verbosity bias."
+        "Add a length bonus to the score, so that the judge's preference for detail is visible as a separate number.",
+        "Rewrite the rubric as atomic factual and completeness checks, and tell the judge not to reward length or filler.",
+        "Replace the human audit with a second Sonnet judge, so that two automated votes confirm each preference.",
+        "Tell the judge which model wrote each answer, so that it can consciously correct for preference toward its own outputs.",
+        "Check judge results against a blind human-labeled set, and optionally a judge from another model family."
       ],
-      "correct_indices": [1, 4],
+      "correct_indices": [
+        1,
+        4
+      ],
       "rationales": [
-        "Rewarding length amplifies verbosity bias rather than mitigating it.",
+        "Incorrect. A length bonus rewards the verbosity bias that the audit found.",
         "Correct. Grounding the judge in atomic, verifiable criteria and explicitly instructing against rewarding filler reduces verbosity bias.",
-        "Eliminating human ground truth removes the only reliable way to detect judge bias.",
-        "Exposing model identity can worsen self-preference or brand bias; judges should remain blind to model names.",
+        "Incorrect. A second judge from the same model shares the same self-preference bias.",
+        "Incorrect. Revealing the source invites more bias; blind evaluation is the standard.",
         "Correct. Periodic blind human calibration and cross-family judge checks directly expose both verbosity bias (row 1) and self-preference bias (row 2)."
       ],
       "is_unscored_eligible": true,
@@ -274,23 +298,25 @@
     {
       "id": "evl_012",
       "domain": "eval_testing_and_debugging",
-      "skill": "calibrated_llm_as_judge",
+      "skill": "evaluation_design",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "Your team needs two different evaluation workflows: (1) a release gate that tracks whether production summary quality stays above a fixed compliance bar across quarterly model updates, and (2) an experiment comparing two subtle writing-style prompt tweaks where both variants already pass all compliance rules. Which LLM-as-judge setup best fits each need?",
       "artifact_md": null,
       "options": [
-        "Use pairwise comparison for both workflows so you never have to author a rubric.",
-        "Use reference-free holistic 1–10 scoring for both workflows to minimize prompt tokens.",
-        "Use absolute anchored/binary rubric scoring for the longitudinal compliance release gate, and position-swapped pairwise comparison for fine-grained style preference between the two passing variants.",
-        "Use pairwise comparison for the compliance release gate and deterministic exact-string matching for the style experiment."
+        "Use pairwise comparison for both, because pairwise judgments are more reliable and need no rubric.",
+        "Use holistic 1-10 scoring for both, so that the gate and the experiment report on the same scale.",
+        "Use anchored or binary rubric scoring for the release gate, and position-swapped pairwise comparison for the style test.",
+        "Use pairwise comparison for the release gate, and exact-string matching against a reference answer for the style experiment."
       ],
-      "correct_indices": [2],
+      "correct_indices": [
+        2
+      ],
       "rationales": [
-        "Pairwise comparison only tells you whether B beats A; it cannot tell you whether both A and B meet an absolute compliance bar over time.",
-        "Unanchored 1–10 scoring suffers from high drift across quarters and poor discrimination on subtle style differences.",
+        "Incorrect. A gate needs an absolute bar that is stable across quarters; pairwise only says which of two is better.",
+        "Incorrect. Unanchored 1-10 scores are noisy and cannot detect subtle style preferences.",
         "Correct. Absolute rubric scoring yields stable, auditable pass rates against a fixed standard over time, whereas pairwise comparison excels at discriminating subtle relative quality differences between closely matched candidates.",
-        "This reverses the strengths of the two methods: exact-string matching cannot judge writing style, and pairwise comparison does not establish absolute compliance."
+        "Incorrect. This reverses the fit, and exact matching cannot judge style."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -298,23 +324,25 @@
     {
       "id": "evl_013",
       "domain": "eval_testing_and_debugging",
-      "skill": "calibrated_llm_as_judge",
+      "skill": "evaluation_design",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "An engineer defines the structured output schema below for an LLM-as-judge that verifies whether an assistant's medical-policy summary contains unsupported claims. Human auditors notice the judge often outputs `\"pass\": true` first and then writes reasoning that rationalizes away an obvious hallucination. What single schema change most improves verdict accuracy?",
       "artifact_md": "```json\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"pass\": { \"type\": \"boolean\" },\n    \"unsupported_claims\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } },\n    \"reasoning\": { \"type\": \"string\" }\n  },\n  \"required\": [\"pass\", \"unsupported_claims\", \"reasoning\"]\n}\n```",
       "options": [
-        "Remove the `reasoning` field completely so the judge spends fewer tokens and commits faster.",
-        "Place `unsupported_claims` and `reasoning` BEFORE `pass` in the schema and prompt instructions so the judge extracts evidence and reasons step-by-step before emitting the final boolean verdict.",
-        "Change `pass` from a boolean to an integer `0` or `1` so JSON parsing is stricter.",
-        "Make `unsupported_claims` optional so the judge skips listing claims when uncertain."
+        "Remove `reasoning`, so that the judge commits to a verdict with fewer tokens and has less room to rationalize it.",
+        "Put `unsupported_claims` and `reasoning` before `pass`, so that the judge lists evidence before it decides.",
+        "Change `pass` to an enum of `\"PASS\"`, `\"FAIL\"`, and `\"UNSURE\"`, so that the judge can avoid forced answers.",
+        "Add `confidence` after `pass`, and discard verdicts below 0.7 so that only confident verdicts are counted."
       ],
-      "correct_indices": [1],
+      "correct_indices": [
+        1
+      ],
       "rationales": [
-        "Removing reasoning prevents the model from inspecting claims carefully before deciding, typically lowering agreement with human experts.",
+        "Incorrect. Without reasoning the verdict is still made first, with even less grounding.",
         "Correct. Because autoregressive models generate tokens left-to-right, emitting `pass` first locks in an initial snap judgment and biases subsequent text toward post-hoc rationalization. Extracting evidence (`unsupported_claims`) and reasoning first allows the final `pass` token to condition on that analysis.",
-        "Changing boolean to `0`/`1` does not alter token generation order or prevent premature judgment.",
-        "Making evidence extraction optional encourages the judge to skip verification on borderline cases."
+        "Incorrect. An UNSURE option does not fix the order problem: the verdict still comes before the evidence.",
+        "Incorrect. Self-reported confidence after a rationalized verdict is not a reliable filter."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -322,22 +350,24 @@
     {
       "id": "evl_014",
       "domain": "eval_testing_and_debugging",
-      "skill": "calibrated_llm_as_judge",
+      "skill": "evaluation_design",
       "difficulty": "hard",
       "select_count": 1,
       "stem_md": "An ML engineer labels 40 traces by hand (`labeled_40.jsonl`) and iterates on an LLM-as-judge prompt 12 times using the workflow below until the judge reaches 97.5% agreement (`kappa = 0.94`) on `labeled_40.jsonl`. When deployed to monitor production, human spot-checks reveal actual judge agreement is only 71%. What methodological error caused this gap?",
       "artifact_md": "```python\n# Judge calibration loop\nfor iteration in range(1, 13):\n    preds = [run_judge(judge_prompt, row) for row in labeled_40]\n    print(f\"Iter {iteration}: agreement={agreement(preds, labeled_40):.1%}\")\n    # Inspect all mismatches in labeled_40 and add them as few-shot examples\n    judge_prompt = add_mismatch_examples(judge_prompt, preds, labeled_40)\n```",
       "options": [
-        "Few-shot examples should never be used in LLM-as-judge prompts because they always degrade accuracy.",
-        "Cohen's kappa cannot be computed on datasets with 40 examples.",
-        "Twelve iterations are too few; the engineer should have iterated until agreement reached 100%.",
-        "The engineer measured calibration on the same 40 examples used to tune the prompt and populate few-shot examples instead of evaluating on a separate, held-out human-labeled validation set."
+        "Few-shot examples degrade judge accuracy; the engineer should have kept the judge prompt zero-shot with instructions only.",
+        "Kappa is unreliable on 40 items; the engineer should have reported raw agreement as the main metric.",
+        "Twelve iterations were not enough; tuning should continue until the judge agrees on all 40 cases.",
+        "Agreement was measured on the same 40 cases used for tuning; it must be measured on a held-out labeled set."
       ],
-      "correct_indices": [3],
+      "correct_indices": [
+        3
+      ],
       "rationales": [
-        "Curated boundary few-shot examples are often helpful in judge rubrics when validated properly on unseen data.",
-        "While larger validation sets narrow confidence intervals, Cohen's kappa is mathematically defined for 40 examples; the core flaw is data leakage.",
-        "Iterating further on the same 40 examples would worsen overfitting to the training examples.",
+        "Incorrect. Few-shot examples are useful; the problem is where the agreement was measured.",
+        "Incorrect. Kappa can be computed on 40 items, and raw agreement would hide the same overfitting.",
+        "Incorrect. More tuning on the same 40 cases would increase the overfitting.",
         "Correct. Including the test mismatches directly in the judge's few-shot prompt causes severe data leakage and inflates apparent agreement. True judge calibration must be measured on an untouched held-out human-labeled set."
       ],
       "is_unscored_eligible": true,
@@ -346,23 +376,25 @@
     {
       "id": "evl_015",
       "domain": "eval_testing_and_debugging",
-      "skill": "failure_mode_analysis",
+      "skill": "failure_mode_diagnosis",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "Customers complain that a RAG warranty assistant gives outdated 1-year warranty answers even though the company updated warranties to 2 years in 2026. Inspect the trace excerpt below. Before rewriting the system prompt, what failure category does this trace pinpoint?",
       "artifact_md": "```text\n[USER] What is the warranty period for the ProRouter X9 bought in January 2026?\n[RETRIEVER top_k=3]\n  chunk_1 (score 0.89): \"2024 Warranty Policy: ProRouter X9 includes a 1-year limited warranty.\"\n  chunk_2 (score 0.84): \"2023 Hardware Care Guide: Keep ProRouter X9 away from moisture.\"\n  chunk_3 (score 0.81): \"2024 RMA Process: Submit serial numbers via support portal.\"\n[CLAUDE RESPONSE]\n  \"According to the retrieved 2024 Warranty Policy, the ProRouter X9 includes a 1-year limited warranty.\"\n```",
       "options": [
-        "A retrieval/indexing failure: the 2026 policy document was never surfaced in `top_k`, while Claude reasoned faithfully over the context it received.",
-        "A reasoning failure: Claude should have inferred from the user's question that the warranty doubled to 2 years in 2026.",
-        "An instruction-following failure: Claude ignored the system prompt's grounding rules.",
-        "A tool-schema failure: the retriever returned floating-point similarity scores instead of integers."
+        "Retrieval failure: the 2026 policy never reached `top_k`, and Claude answered faithfully from what it was given.",
+        "Reasoning failure: Claude should have noticed the 2026 purchase date and inferred that the 2024 policy was out of date.",
+        "Grounding failure: Claude cited a document that did not support its answer, so the citation step needs stricter rules.",
+        "Ranking failure: the scores are close together, so increasing `top_k` to 10 would certainly surface the right document."
       ],
-      "correct_indices": [0],
+      "correct_indices": [
+        0
+      ],
       "rationales": [
         "Correct. Separating retrieval from generation shows Claude behaved accurately given its context; the root cause is stale index data, missing metadata filtering/recency ranking, or poor chunking in the retrieval layer.",
-        "Guessing an unstated 2-year warranty without supporting context would be a hallucination, not better reasoning.",
-        "Claude actually followed grounding instructions by citing the exact 2024 policy present in the retrieved chunks.",
-        "Floating-point similarity scores are standard in vector search and had nothing to do with missing the 2026 document."
+        "Incorrect. Claude cannot know a newer policy exists; the fix belongs in retrieval.",
+        "Incorrect. The citation is accurate to the retrieved chunk; the chunk is just out of date.",
+        "Incorrect. A larger `top_k` might help, but the trace does not show the 2026 document was indexed at all; first confirm indexing and freshness."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -370,23 +402,25 @@
     {
       "id": "evl_016",
       "domain": "eval_testing_and_debugging",
-      "skill": "failure_mode_analysis",
+      "skill": "failure_mode_diagnosis",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A product team collected 250 dissatisfied production traces from a newly launched coding-help assistant. Two engineers propose opposite plans: Engineer A wants to immediately write 15 generic LLM-as-judge metrics ('coherence', 'helpfulness', 'conciseness'); Engineer B proposes open-coding a sample of 60 traces into a concrete error taxonomy first (previewed below). Why is Engineer B's approach more effective?",
       "artifact_md": "| Emergent Failure Mode (from 60 coded traces) | Count | Share |\n| :--- | :---: | :---: |\n| Outdated SDK method name (v1 syntax instead of v2) | 26 | 43% |\n| Missing import statements in runnable snippets | 15 | 25% |\n| Answered wrong programming language | 9 | 15% |\n| Tool call timeout on doc lookup | 6 | 10% |\n| Other / ambiguous user prompt | 4 | 7% |",
       "options": [
-        "Generic metrics like 'coherence' cannot be evaluated by LLMs, so open coding is the only valid option.",
-        "Open coding guarantees 100% of future production failures are discovered in a 60-trace sample.",
-        "Bottom-up error analysis reveals the actual dominant failure modes and their frequencies so engineering fixes and targeted evals focus on high-impact defects (e.g., v1 SDK syntax = 43%) rather than vague generic scores.",
-        "Open coding replaces automated CI evaluations so the team never needs to build eval scripts."
+        "Generic metrics like 'coherence' cannot be scored by an LLM judge, so error coding is the only valid method.",
+        "Coding 60 traces finds every failure mode that production can have, so later monitoring is not needed.",
+        "Bottom-up coding shows which failures dominate and how often, so fixes and evals target the biggest defects.",
+        "Error coding replaces automated evals, so the team can skip writing judge prompts and CI checks."
       ],
-      "correct_indices": [2],
+      "correct_indices": [
+        2
+      ],
       "rationales": [
-        "LLMs can score generic metrics, but generic scores rarely diagnose concrete, actionable engineering bugs.",
-        "A 60-trace sample surfaces major recurring failure modes, though ongoing monitoring is still required for long-tail or newly emerging failures.",
+        "Incorrect. LLM judges can score generic metrics; those metrics are just too vague to direct fixes.",
+        "Incorrect. A sample finds the common modes, not all modes; monitoring stays necessary.",
         "Correct. Systematic open/axial coding of real traces grounds both remediation priorities and targeted evaluators in observed evidence—here showing that fixing v2 SDK docs/examples and import checks addresses 68% of failures.",
-        "Error taxonomy analysis informs what automated evals to build; it complements rather than replaces CI eval suites."
+        "Incorrect. The taxonomy tells you which targeted evals to build; it does not replace them."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -394,23 +428,25 @@
     {
       "id": "evl_017",
       "domain": "eval_testing_and_debugging",
-      "skill": "failure_mode_analysis",
+      "skill": "failure_mode_diagnosis",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "During failure-mode triage of a scheduling agent, 31% of failed turns look like the trace below. The team debates whether to switch to a stronger model for better reasoning. Based on the trace, how should this failure be classified and fixed?",
       "artifact_md": "```json\n{\n  \"tool_definition\": {\n    \"name\": \"list_available_slots\",\n    \"description\": \"Get open slots\",\n    \"input_schema\": {\n      \"type\": \"object\",\n      \"properties\": { \"date\": { \"type\": \"string\" }, \"tz\": { \"type\": \"string\" } },\n      \"required\": [\"date\"]\n    }\n  },\n  \"model_tool_call\": { \"name\": \"list_available_slots\", \"input\": { \"date\": \"next Tuesday\", \"tz\": \"EST\" } },\n  \"tool_response\": { \"is_error\": true, \"content\": \"400 Bad Request: invalid date or tz\" }\n}\n```",
       "options": [
-        "Reasoning failure: upgrade to a higher-tier model with extended thinking enabled so it guesses the API's date format.",
-        "Tool-schema / interface specification failure: the schema and description omit required formats (e.g., `YYYY-MM-DD` and IANA timezone like `America/New_York`) and reference current date; tighten the schema/description and return a specific format hint on error.",
-        "Instruction-following failure: the model deliberately ignored the `required` array in the JSON Schema.",
-        "Retrieval failure: the agent failed to query a vector database before calling `list_available_slots`."
+        "Reasoning failure: move to a higher-tier model at high effort, so that it works out the API's expected date format.",
+        "Interface failure: the schema omits formats (`YYYY-MM-DD`, IANA zone) and today's date; add them and return a format hint on error.",
+        "Instruction-following failure: the model ignored the schema's `required` list, so `tz` must be added to `required`.",
+        "Retrieval failure: the agent should search the calendar API documentation before each call to learn the correct date format."
       ],
-      "correct_indices": [1],
+      "correct_indices": [
+        1
+      ],
       "rationales": [
-        "Even the strongest model cannot reliably guess undocumented backend formatting requirements (`YYYY-MM-DD` vs `MM/DD/YYYY`, IANA vs abbreviation) when the schema only says `type: string`.",
+        "Incorrect. No model can guess an unstated format reliably; the interface must state it.",
         "Correct. The model satisfied the schema as written (`date` and `tz` are strings), so this is a tool-interface design failure rather than a model reasoning defect. Documenting exact formats, adding examples/patterns, providing current date context, and returning actionable validation errors resolves it cleanly.",
-        "The model did include the required `date` parameter; it simply used a natural-language string because no format constraint was given.",
-        "No vector retrieval is involved; this is a direct parameter-formatting mismatch between tool schema and backend API."
+        "Incorrect. The model did send `date`; the values are in the wrong format, which the schema never specified.",
+        "Incorrect. The format belongs in the tool definition, not in an extra lookup each turn."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -418,25 +454,28 @@
     {
       "id": "evl_018",
       "domain": "eval_testing_and_debugging",
-      "skill": "failure_mode_analysis",
+      "skill": "failure_mode_diagnosis",
       "difficulty": "medium",
       "select_count": 2,
       "stem_md": "A CI regression suite runs 80 agent test cases on every pull request by calling live staging CRM, shipping, and payment APIs (shown below). About 15% of PR builds fail randomly due to staging rate limits, expired OAuth tokens, and mutated test accounts, causing developers to ignore CI failures. Which two changes best restore a trustworthy regression signal? Select 2.",
       "artifact_md": "```python\n@pytest.mark.parametrize(\"case\", load_golden_cases(\"agent_80.json\"))\ndef test_agent_regression(case):\n    # Calls live staging endpoints for CRM, FedEx sandbox, and Stripe test mode\n    result = run_agent(case.prompt, tools=LIVE_STAGING_TOOLS)\n    assert evaluate_case(result, case.expected)\n```",
       "options": [
-        "Replace live external tool calls in PR CI with deterministic local mocks or recorded request/response fixtures so tool behavior is fast, hermetic, and reproducible.",
-        "Mark the entire eval suite with `pytest.mark.xfail` on pull requests so builds stay green.",
-        "Split the test strategy into fast, mocked PR regression gates for prompt/model changes and a separate scheduled integration test job against live staging APIs to catch contract drift.",
-        "Add a 60-second `time.sleep()` before every test case so rate limits happen less often.",
-        "Delete any golden test case that ever fails due to a staging timeout."
+        "Replace live tool calls in PR CI with local mocks or recorded fixtures, so that tool behavior is fast and repeatable.",
+        "Mark the suite `xfail` on pull requests, so that builds stay green while the team investigates the flaky calls.",
+        "Run fast mocked regression gates on each PR, and a separate scheduled job against live staging to catch contract drift.",
+        "Add retries with backoff around each live call, and fail a case only when all three retries fail.",
+        "Delete each golden case that has ever failed because of a staging timeout, so that the remaining suite is stable and trusted."
       ],
-      "correct_indices": [0, 2],
+      "correct_indices": [
+        0,
+        2
+      ],
       "rationales": [
         "Correct. Hermetic mocks or recorded tool fixtures eliminate external network/state flakiness so PR failures accurately reflect prompt, orchestration, or model regressions.",
-        "Marking regressions as expected failures destroys CI protection against real bugs.",
+        "Incorrect. `xfail` hides real regressions along with the flaky ones.",
         "Correct. Separating hermetic PR evals from periodic live staging smoke tests gives fast, deterministic feedback on PRs while still verifying real API compatibility on a schedule.",
-        "Sleeping 60 seconds per case adds 80 minutes to CI and still does not fix mutated staging accounts or expired tokens.",
-        "Deleting test cases whenever staging flakes erodes behavioral coverage rather than fixing test isolation."
+        "Incorrect. Retries reduce some noise, but expired tokens and mutated accounts still fail, and runs get slower.",
+        "Incorrect. Deleting cases removes coverage instead of fixing the cause."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -444,24 +483,27 @@
     {
       "id": "evl_019",
       "domain": "eval_testing_and_debugging",
-      "skill": "failure_mode_analysis",
+      "skill": "failure_mode_diagnosis",
       "difficulty": "hard",
       "select_count": 2,
       "stem_md": "A CI evaluation report runs after upgrading an assistant from an older Claude snapshot to a newer release. Overall accuracy rises from 84% to 88%, automatically passing the team's `overall >= 85%` merge gate, yet the per-slice breakdown below reveals a severe drop in `refund_policy_refusal`. Which two actions should the team take? Select 2.",
       "artifact_md": "```text\nCI Eval Diff: baseline (84.0%) -> candidate (88.0%)  [GATE: PASS >= 85%]\n-----------------------------------------------------------------------\nSlice                     | Baseline | Candidate | Delta\norder_lookup (n=50)       |   88%    |    96%    | +8%\nshipping_faq (n=30)       |   80%    |    90%    | +10%\nrefund_policy_refusal (20)|   95%    |    65%    | -30%  <-- REGRESSION\n```",
       "options": [
-        "Merge immediately because the net +4% overall gain mathematically outweighs a single slice drop.",
-        "Remove `refund_policy_refusal` from the suite because the new model clearly has a different style.",
-        "Block the merge and update CI gating to enforce per-slice non-regression thresholds (especially for policy/safety slices) in addition to overall accuracy.",
-        "Disable model upgrades indefinitely and never test new snapshots in CI.",
-        "Inspect the newly failing `refund_policy_refusal` traces, fix the prompt/guardrail mismatch for the new model, and pin those failing cases into the permanent regression suite."
+        "Merge, because the overall gain is +4 points and the gate passed; track the refund slice in the next sprint.",
+        "Remove the refund slice from the suite, because the new model's refusal style differs and the old labels no longer apply.",
+        "Block the merge, and add per-slice non-regression thresholds to the gate, especially for policy and safety slices.",
+        "Roll back to the old snapshot, and stop testing new model releases until the vendor fixes the regression.",
+        "Inspect the new refund-slice failures, fix the prompt or guardrail for the new model, and add those cases to the regression suite."
       ],
-      "correct_indices": [2, 4],
+      "correct_indices": [
+        2,
+        4
+      ],
       "rationales": [
-        "An aggregate average can mask catastrophic slice regressions (Simpson's/aggregation masking); shipping a 30-point drop in policy refusals creates direct financial/compliance exposure.",
-        "Dropping failing safety or policy test cases hides regressions instead of resolving them.",
+        "Incorrect. A 30-point drop in a policy slice is a release blocker whatever the average says.",
+        "Incorrect. The slice exists to catch exactly this kind of behavior change.",
         "Correct. Per-slice release gates prevent high-volume easy slices from masking severe regressions in critical categories.",
-        "Model upgrades bring major gains on other slices (+8% to +10%); the right workflow is diagnosing and adapting prompts/guardrails, not abandoning upgrades.",
+        "Incorrect. Model upgrades should be evaluated and adapted to, not avoided.",
         "Correct. Analyzing the failed traces reveals why the new snapshot over-complied (e.g., overly soft refusal wording or missing guardrail), and preserving those cases prevents future re-introduction."
       ],
       "is_unscored_eligible": true,
@@ -470,22 +512,24 @@
     {
       "id": "evl_020",
       "domain": "eval_testing_and_debugging",
-      "skill": "failure_mode_analysis",
+      "skill": "failure_mode_diagnosis",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "A production incident shows a sudden spike in malformed JSON outputs starting at 14:00 UTC, but the engineering team cannot reproduce the failures locally because logs only record the user prompt and final error string. Which observability practice is most essential for reproducible failure-mode debugging?",
       "artifact_md": null,
       "options": [
-        "Log only the HTTP status code and response latency to minimize storage overhead.",
-        "Use floating model aliases in production without logging which snapshot served the request.",
-        "Rely on developers manually re-typing user questions in the web console until the failure happens again.",
-        "Pin exact model snapshot IDs and log full structured trace metadata per run—including prompt/template version, tool definitions, inference parameters, intermediate tool calls/results, and correlation IDs (with PII redacted)."
+        "Log the HTTP status, latency, and a hash of each prompt, so that failures can be grouped without storing any content.",
+        "Use the floating model alias in production and log only the alias, so that logs stay valid across model releases.",
+        "Sample 1% of requests for full logging, and ask developers to re-run failing prompts in the console when needed.",
+        "Pin model snapshot IDs and log per-run trace data: prompt version, tools, parameters, tool calls, and correlation IDs."
       ],
-      "correct_indices": [3],
+      "correct_indices": [
+        3
+      ],
       "rationales": [
-        "HTTP status and latency alone cannot diagnose why a 200 OK response produced malformed JSON.",
-        "Unlogged floating aliases make it impossible to tell whether a failure coincided with a model version change.",
-        "Manual console reproduction lacks exact system prompts, tool outputs, and parameters, making failures hard to reproduce.",
+        "Incorrect. A hash shows which prompts failed but not what the model saw or did.",
+        "Incorrect. An alias can point to different snapshots over time, so the log does not identify the model that ran.",
+        "Incorrect. A 1% sample will usually miss the failing runs, and manual replay is not reproducible.",
         "Correct. Capturing versioned prompts, pinned model IDs, tool schemas, parameters, and full sanitized turn traces lets engineers deterministically replay failures and isolate the exact change that triggered a regression."
       ],
       "is_unscored_eligible": true,
@@ -494,23 +538,25 @@
     {
       "id": "evl_021",
       "domain": "eval_testing_and_debugging",
-      "skill": "failure_mode_analysis",
+      "skill": "failure_mode_diagnosis",
       "difficulty": "hard",
       "select_count": 1,
       "stem_md": "An autonomous billing agent fails on customer `O'Connor` with a `404 Account Not Found` error on Step 3. Review the multi-turn trace below. Where is the primary root cause (first divergence point), and which fix prevents the cascading failure?",
       "artifact_md": "```text\n[USER] Update billing email for customer Sarah O'Connor to sarah@newdomain.com.\n[STEP 1] tool_use: search_customers(query=\"name='Sarah O'Connor'\")\n         tool_result: {\"matches\": []}  # unescaped apostrophe silently broke filter\n[STEP 2] assistant_thought: \"No match returned; maybe ID is cust_sarah_oconnor.\"\n         tool_use: update_billing_email(customer_id=\"cust_sarah_oconnor\", email=\"sarah@newdomain.com\")\n[STEP 3] tool_result (is_error=true): \"404 Not Found: customer_id cust_sarah_oconnor does not exist\"\n```",
       "options": [
-        "Root cause is Step 3's 404 error; configure `update_billing_email` to auto-create a new customer whenever an ID is not found.",
-        "Root cause is the user's apostrophe; add a regex guardrail blocking customers with apostrophes in their names.",
-        "Root cause is a compound failure originating in Step 1 (`search_customers` silently failing on unescaped input via raw query syntax), compounded in Step 2 by fabricating an unverified ID; fix `search_customers` to accept structured parameterized fields (`full_name`) AND instruct/assert that the agent must ask for clarification rather than inventing IDs when search returns empty.",
-        "Root cause is Step 2's email domain; validate email MX records before calling `search_customers`."
+        "Step 3: the 404 is the root cause; let `update_billing_email` create the customer when the ID is not found.",
+        "Step 2: the model guessed an ID; add a prompt rule against guessing IDs, and leave the search tool as it is.",
+        "Step 1, then Step 2: search broke on the unescaped name and the agent invented an ID; use structured search and ask when empty.",
+        "Step 1 only: the apostrophe broke the query; escape quotes in `search_customers`, and treat the rest of the trace as correct behavior."
       ],
-      "correct_indices": [2],
+      "correct_indices": [
+        2
+      ],
       "rationales": [
-        "Auto-creating a customer on a hallucinated ID would corrupt billing records rather than updating Sarah O'Connor's real account.",
-        "Blocking legitimate customer names with apostrophes breaks valid user requests.",
+        "Incorrect. Step 3 is a symptom; auto-creating customers would corrupt data.",
+        "Incorrect. The first divergence is the silent search failure in Step 1; a prompt rule alone leaves that bug.",
         "Correct. Trace debugging looks for the first divergence point (Step 1's brittle string-filter syntax causing an empty result) and any secondary failure amplification (Step 2's fabricated customer ID). Parameterizing the search tool eliminates the input bug, and grounding rules/assertions stop ID fabrication on empty results.",
-        "The email address `sarah@newdomain.com` was never the cause of the empty search or 404 error."
+        "Incorrect. Fixing escaping is needed, but the agent should also not invent an ID when search returns nothing."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"

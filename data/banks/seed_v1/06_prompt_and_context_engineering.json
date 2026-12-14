@@ -1,21 +1,21 @@
 {
-  "name": "CCDV-F v1.1 Seed Bank — Domain 3: Prompt and Context Engineering",
+  "name": "CCDV-F v1.1 Seed Bank — Domain 6: Prompt and Context Engineering",
   "version": "1.1",
   "description": "31 scenario-based practice questions covering long-session context management, structured outputs and JSON schemas, and document grounding and citations for the post-December 7, 2026 CCDV-F Version 1.1 exam.",
   "questions": [
     {
       "id": "pce_001",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "An engineering team built a Q&A service that sends a 55,000-token product specification with each user query. They notice both lower answer recall on details deep in the document and zero prompt-cache reuse across different user questions. Looking at their message builder below, what change best fixes both issues?",
-      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=1024,\n    messages=[\n        {\n            \"role\": \"user\",\n            \"content\": f\"Answer this question carefully: {user_question}\\n\\n\"\n                       f\"Reference specification:\\n{full_product_spec_55k_tokens}\",\n        }\n    ],\n)\n```",
+      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=1024,\n    messages=[\n        {\n            \"role\": \"user\",\n            \"content\": f\"Answer this question carefully: {user_question}\\n\\n\"\n                       f\"Reference specification:\\n{full_product_spec_55k_tokens}\",\n        }\n    ],\n)\n```",
       "options": [
-        "Split the 55,000-token specification across 10 alternating user and assistant messages so each turn stays small.",
-        "Raise `max_tokens` to `8192` so Claude has enough output space to recall facts from the end of the specification.",
-        "Place the static 55,000-token specification at the top of the prompt (with a cache breakpoint) and place `{user_question}` at the end.",
-        "Lower `temperature` to `0.0` while keeping `{user_question}` before the specification so sampling becomes deterministic."
+        "Split the 55,000-token specification across 10 alternating user and assistant messages so that each turn stays small and easy to read.",
+        "Raise `max_tokens` to `8192` so that Claude has enough output space to recall and quote facts from the end of the specification.",
+        "Put the static specification first with a cache breakpoint after it, and put `{user_question}` last, after the document.",
+        "Keep the question first, and repeat it after the specification as well, so the static prefix still starts with the user's question."
       ],
       "correct_indices": [
         2
@@ -24,7 +24,7 @@
         "Artificially splitting a static document across fake assistant turns degrades clarity, still keeps the dynamic query ahead of the document, and provides no recall or caching benefit.",
         "`max_tokens` only limits output length; it does not improve attention over long input documents or enable prefix caching.",
         "Correct. Placing large static reference documents at the top of the prompt and the specific query at the bottom improves long-context retrieval accuracy and keeps the static prefix stable for prompt caching.",
-        "Lowering temperature reduces sampling variance, but it neither fixes query-before-document recall degradation nor allows the 55,000-token prefix to be cached."
+        "Any prefix that starts with the per-request question changes on every call, so the 55,000-token specification can never be cached. Repeating the question helps recall only partly."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -32,16 +32,16 @@
     {
       "id": "pce_002",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "A multi-turn research assistant occasionally fails mid-session with HTTP 400 (`prompt is too long`) after users attach large files and run several tool calls. The team wants an accurate, zero-inference-cost pre-flight check to trigger conversation compaction whenever a request approaches 80% of their context budget. Which approach should they implement?",
       "artifact_md": "```python\ndef should_compact(system: str, tools: list[dict], messages: list[dict], budget: int) -> bool:\n    # Currently guesses token count using rough character division on messages only\n    approx = sum(len(str(m)) for m in messages) // 4\n    return approx >= int(budget * 0.8)\n```",
       "options": [
-        "Call `client.messages.count_tokens()` with the exact `model`, `system`, `tools`, and `messages` payload and trigger compaction when `input_tokens >= int(budget * 0.8)`.",
-        "Send a `messages.create()` request with `max_tokens=1` and inspect `response.usage.input_tokens` before sending the real generation request.",
-        "Switch the heuristic divisor from `4` to `3` characters per token and continue summing only the `messages` list.",
-        "Catch `BadRequestError` after calling `messages.create()`, drop the first half of `messages`, and retry immediately."
+        "Call `client.messages.count_tokens()` with the same `model`, `system`, `tools`, and `messages`, and compact at 80% of the budget.",
+        "Send a `messages.create()` request with `max_tokens=1`, read `response.usage.input_tokens`, and then send the real generation request.",
+        "Change the heuristic divisor from `4` to `3` characters per token, and keep summing only the `messages` list as the code does now.",
+        "Catch `BadRequestError` after `messages.create()`, drop the first half of `messages`, and retry the same request immediately."
       ],
       "correct_indices": [
         0
@@ -58,16 +58,16 @@
     {
       "id": "pce_003",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A long-running code-migration agent degrades sharply after 25 turns: it starts ignoring earlier lint rules and repeating edits it already verified. Inspecting a snapshot of the serialized session below shows 145,000 input tokens even though the actual decisions fit in 3,000 tokens. What is the most targeted context-management intervention?",
       "artifact_md": "```json\n{\n  \"turn_count\": 28,\n  \"total_input_tokens\": 145800,\n  \"token_breakdown\": {\n    \"system_prompt_and_tools\": 4200,\n    \"user_prompts\": 1600,\n    \"assistant_reasoning_and_replies\": 6800,\n    \"historical_tool_results_read_file_and_grep\": 133200\n  }\n}\n```",
       "options": [
-        "Truncate the `system` prompt and remove tool descriptions after turn 10 to reclaim token budget.",
-        "Keep all 133,200 tokens of historical tool outputs intact and increase the model's `max_tokens` parameter.",
-        "Delete every assistant reply older than 5 turns while leaving all raw `read_file` and `grep` tool outputs untouched.",
-        "Clear or replace stale bulky `tool_result` payloads from older turns with compact placeholders/summaries while retaining recent tool outputs and the assistant's verified conclusions."
+        "Truncate the `system` prompt and remove the tool descriptions after turn 10, so that the session gets back token budget for new work.",
+        "Keep all 133,200 tokens of old tool output, and raise `max_tokens` so that the model has more room to reason over the full history.",
+        "Delete every assistant reply older than 5 turns, and keep all of the raw `read_file` and `grep` tool outputs in context unchanged.",
+        "Replace stale, bulky `tool_result` payloads from older turns with short placeholders, and keep recent results and verified conclusions."
       ],
       "correct_indices": [
         3
@@ -84,16 +84,16 @@
     {
       "id": "pce_004",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A developer added a sliding-window trimmer to a tool-using support agent to cap context length. Soon after deployment, the agent began failing intermittently with HTTP 400 (`unexpected tool_use_id found in tool_result blocks`) and forgetting constraints the customer stated in turn 1. Why is the implementation below failing?",
       "artifact_md": "```python\ndef trim_history(messages: list[dict], max_messages: int = 12) -> list[dict]:\n    if len(messages) <= max_messages:\n        return messages\n    # Keep only the most recent 12 messages\n    return messages[-max_messages:]\n```",
       "options": [
-        "The Messages API rejects requests that contain fewer than 14 messages once a tool has been called.",
-        "Blindly slicing `messages[-12:]` can orphan a `tool_result` from its preceding `tool_use` block (or start the array with an `assistant` message) and permanently discards turn-1 constraints.",
-        "Python list slicing mutates the original `messages` list in place, corrupting concurrent async requests.",
-        "Sliding windows are incompatible with `messages.create()` unless `stream=True` is set."
+        "The Messages API rejects requests that contain fewer than 14 messages after a tool has been called once in the conversation.",
+        "The slice can orphan a `tool_result` from its `tool_use` (or start with an `assistant` turn), and it drops the turn-1 constraints.",
+        "Python list slicing changes the original `messages` list in place, which corrupts the history that concurrent async requests share.",
+        "A sliding window is not compatible with `messages.create()` unless `stream=True` is set, because the API checks history order."
       ],
       "correct_indices": [
         1
@@ -110,17 +110,17 @@
     {
       "id": "pce_005",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "hard",
       "select_count": 2,
       "stem_md": "An autonomous database-migration agent runs across 80+ tool calls and must reliably track exact schema migration IDs, completed tables, and previously failed SQL statements without degrading as the session grows. Based on the strategy comparison below, which two practices should be combined? Select 2.",
       "artifact_md": "| Strategy | Token Growth | Exact ID / Constraint Retention | Overhead |\n| --- | --- | --- | --- |\n| Unbounded raw history | Linear to window limit | High early, degrades via context rot | High cost |\n| Generic prose summary every 15 turns | Flat | Poor (drops IDs & failed attempts) | Low |\n| Structured rolling compaction | Bounded | High if schema mandates exact IDs | Low-Medium |\n| External scratchpad (`progress.json`) | Bounded (read on demand) | Deterministic across resets | Low |\n| Fixed 6-message sliding window | Flat | Very poor (loses early plan) | Minimal |",
       "options": [
-        "Use a generic one-paragraph prose summary every 15 turns so the model chooses freely which details matter.",
-        "Perform structured rolling compaction that explicitly preserves active goals, exact migration IDs, completed steps, and failed attempts while keeping the latest turns verbatim.",
-        "Keep the entire unbounded transcript in context forever and rely solely on larger context windows to prevent mistakes.",
-        "Use a fixed 6-message sliding window with no state persistence so prompt tokens remain minimal.",
-        "Persist deterministic progress state (completed tables, migration IDs, open blockers) in an external scratchpad/memory file that the agent updates and reads after compaction or session handoff."
+        "A generic one-paragraph prose summary every 15 turns, so that the model is free to choose which of the details are important to keep.",
+        "Structured rolling compaction that keeps active goals, exact migration IDs, completed steps, and failed attempts, plus recent turns verbatim.",
+        "The full unbounded transcript kept in context for the whole session, with a larger context window used to prevent mistakes from growth.",
+        "A fixed 6-message sliding window with no saved state, so that the prompt stays small and the agent always sees only its newest work.",
+        "An external progress file (tables done, migration IDs, open blockers) that the agent updates and reads again after compaction or handoff."
       ],
       "correct_indices": [
         1,
@@ -139,22 +139,22 @@
     {
       "id": "pce_006",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "After adding conversation compaction to a debugging agent, the team observes that right after each compaction event, the agent repeatedly tries a patch that already failed tests 10 turns earlier and occasionally invents wrong file paths. Reviewing the compaction prompt below, what is the primary defect?",
       "artifact_md": "```python\nCOMPACTION_PROMPT = \"\"\"\nSummarize the conversation so far in 3-4 friendly sentences so the assistant\ncan continue helping the user smoothly.\n\"\"\"\n```",
       "options": [
-        "The compaction call should use `temperature=1.0` so the summary captures more diverse phrasing.",
-        "Compaction prompts must be written in JSON rather than plain text or the Messages API will reject them.",
-        "The prompt asks for a brief, unstructured prose summary instead of requiring structured retention of exact file paths, error messages, attempted-and-failed fixes, and remaining tasks.",
-        "Compaction should only summarize user messages and discard all assistant messages."
+        "It runs the compaction call with the same model as the agent; a different, smaller model must write the summary to avoid bias.",
+        "Compaction prompts must be written as JSON instead of plain text, or the Messages API rejects them before the summary is made.",
+        "It asks for a short, free-form prose summary, and does not require exact file paths, errors, failed fixes, and open tasks.",
+        "It summarizes assistant messages too; compaction must summarize only the user messages and discard all of the assistant messages."
       ],
       "correct_indices": [
         2
       ],
       "rationales": [
-        "Raising temperature makes summaries less faithful and increases the chance of paraphrasing or hallucinating exact paths and identifiers.",
+        "The model that writes the summary is not the defect. Any model given this vague prompt can drop exact paths and failed attempts. The content of the prompt is the problem.",
         "The Messages API accepts plain text or structured prompts for compaction; format is not an API constraint here.",
         "Correct. A 3-4 sentence free-form summary drops high-signal technical specifics—exact paths, stack traces, and negative findings (what already failed)—directly causing loops and path hallucinations.",
         "Discarding assistant actions and tool findings eliminates the record of what was investigated and which fixes failed."
@@ -165,16 +165,16 @@
     {
       "id": "pce_007",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "easy",
       "select_count": 1,
-      "stem_md": "A product manager argues that because Claude supports a 200,000-token context window, their support agent does not need compaction or tool-result clearing until conversations reach 190,000 tokens. Which technical reality best refutes this assumption?",
+      "stem_md": "A product manager argues that because Claude supports a 1M-token context window, their support agent does not need compaction or tool-result clearing until conversations reach 950,000 tokens. Which technical reality best refutes this assumption?",
       "artifact_md": null,
       "options": [
-        "Model recall and instruction adherence degrade progressively as context fills with noisy or superseded history ('context rot'), and input latency and cost scale with every unpruned token.",
-        "The Messages API automatically truncates conversations silently at 100,000 tokens unless compaction is enabled.",
-        "Prompt caching stops working once a conversation exceeds 32,000 tokens.",
-        "Tool calling is disabled by the API whenever input tokens exceed 50% of the context window."
+        "Recall and instruction adherence degrade as context fills with noisy or old history ('context rot'), and every token adds cost and latency.",
+        "The Messages API silently truncates every conversation at 100,000 tokens unless compaction is enabled with a beta header on the request.",
+        "Prompt caching stops working after a conversation passes 32,000 tokens, so long sessions always pay the full uncached input price.",
+        "The API disables tool calling when input tokens pass 50% of the context window, so the agent cannot use its tools after that point."
       ],
       "correct_indices": [
         0
@@ -191,16 +191,16 @@
     {
       "id": "pce_008",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "hard",
       "select_count": 1,
       "stem_md": "A TypeScript document-review app tracks token consumption before invoking Claude, yet requests with attached PDFs and 18 MCP tool schemas still fail intermittently with context-limit errors even when the guard reports 140,000 tokens out of a 200,000 limit. What bug in the guard below explains the discrepancy?",
-      "artifact_md": "```typescript\nasync function checkContextBudget(messages: MessageParam[], limit = 180_000) {\n  const { input_tokens } = await anthropic.messages.countTokens({\n    model: \"claude-sonnet-4-6\",\n    messages,\n  });\n  return input_tokens < limit;\n}\n\n// Later, the actual inference call sends system + tools + messages:\nconst response = await anthropic.messages.create({\n  model: \"claude-sonnet-4-6\",\n  max_tokens: 4096,\n  system: longSystemPrompt,\n  tools: mcpToolDefinitions,\n  messages,\n});\n```",
+      "artifact_md": "```typescript\nasync function checkContextBudget(messages: MessageParam[], limit = 180_000) {\n  const { input_tokens } = await anthropic.messages.countTokens({\n    model: \"claude-sonnet-5-5\",\n    messages,\n  });\n  return input_tokens < limit;\n}\n\n// Later, the actual inference call sends system + tools + messages:\nconst response = await anthropic.messages.create({\n  model: \"claude-sonnet-5-5\",\n  max_tokens: 4096,\n  system: longSystemPrompt,\n  tools: mcpToolDefinitions,\n  messages,\n});\n```",
       "options": [
-        "`countTokens` returns only output tokens, so it cannot be compared against an input-token limit.",
-        "`countTokens` ignores PDF `document` blocks inside `messages`, so PDFs must always be converted to plain text first.",
-        "Calling `countTokens` with `claude-sonnet-4-6` uses a different tokenizer than `messages.create`.",
-        "`countTokens` was called without `system` and `tools`, omitting the token overhead of `longSystemPrompt` and all 18 `mcpToolDefinitions` (and failing to reserve `max_tokens` against the total window)."
+        "`countTokens` returns only output tokens, so its result cannot be compared against an input-token limit like the one in this guard.",
+        "`countTokens` ignores PDF `document` blocks inside `messages`, so every PDF must be converted to plain text before it is counted.",
+        "Calling `countTokens` with `claude-sonnet-5-5` uses a different tokenizer from `messages.create`, so the two counts never agree.",
+        "`countTokens` gets only `messages`, so it omits `system` and all 18 tool definitions, and it does not reserve room for `max_tokens`."
       ],
       "correct_indices": [
         3
@@ -217,16 +217,16 @@
     {
       "id": "pce_009",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "An incident-response agent investigates production outages across dozens of metric queries and log lookups. To avoid replaying 40 turns of raw telemetry on every step, the team introduces an external scratchpad injected as `<session_state>` after compacting old turns. Which design keeps `<session_state>` reliable and concise?",
       "artifact_md": "```xml\n<session_state>\n  <incident_id>INC-4821</incident_id>\n  <confirmed_facts>\n    <fact source=\"cloudwatch:14:02Z\">p99 latency spiked from 120ms to 4,800ms on checkout-api</fact>\n    <fact source=\"deploy-log:13:58Z\">Release v2.41.0 rolled out connection pool change</fact>\n  </confirmed_facts>\n  <ruled_out>\n    <hypothesis>Redis OOM — memory utilization steady at 41%</hypothesis>\n  </ruled_out>\n  <next_steps>\n    <step>Inspect DB connection saturation metric for checkout-api</step>\n  </next_steps>\n</session_state>\n```",
       "options": [
-        "Append raw JSON responses from every CloudWatch query into `<session_state>` so nothing is ever summarized.",
-        "Update `<session_state>` with compact, source-tagged confirmed facts, ruled-out hypotheses, and open next steps, and keep `<session_state>` in the dynamic portion of the prompt (after the cached static system/tools prefix).",
-        "Embed `<session_state>` at line 1 of the `system` prompt so it takes priority over tool schemas and prompt caching.",
-        "Overwrite `<session_state>` on every turn with only the single most recent tool call result."
+        "Append the raw JSON response from every CloudWatch query into `<session_state>`, so that no detail is ever lost to a summary.",
+        "Keep it to compact, source-tagged facts, ruled-out hypotheses, and next steps, placed after the cached static system and tools prefix.",
+        "Put `<session_state>` at line 1 of the `system` prompt, so that it takes priority over the tool schemas and the cached static prefix.",
+        "Overwrite `<session_state>` on every turn with only the single most recent tool result, so that the state block stays very small."
       ],
       "correct_indices": [
         1
@@ -243,16 +243,16 @@
     {
       "id": "pce_010",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "hard",
       "select_count": 1,
       "stem_md": "A compliance review workflow must inspect 12 separate audit log files (each ~16,000 tokens) and produce a single executive summary of policy violations. Currently, a single conversation loads all 12 files sequentially into one thread, hitting 195,000 tokens and missing violations from the middle files. How should the team restructure the context architecture?",
-      "artifact_md": "```python\n# Current single-thread loop accumulates ~192k tokens in `messages`\nmessages = []\nfor log_path in twelve_audit_logs:\n    messages.append({\"role\": \"user\", \"content\": f\"Inspect {log_path}:\\n{load(log_path)}\"})\n    resp = client.messages.create(model=\"claude-sonnet-4-6\", max_tokens=2048, messages=messages)\n    messages.append({\"role\": \"assistant\", \"content\": resp.content})\n```",
+      "artifact_md": "```python\n# Current single-thread loop accumulates ~192k tokens in `messages`\nmessages = []\nfor log_path in twelve_audit_logs:\n    messages.append({\"role\": \"user\", \"content\": f\"Inspect {log_path}:\\n{load(log_path)}\"})\n    resp = client.messages.create(model=\"claude-sonnet-5-5\", max_tokens=2048, messages=messages)\n    messages.append({\"role\": \"assistant\", \"content\": resp.content})\n```",
       "options": [
-        "Concatenate all 12 audit logs into a single 192,000-token user message instead of 12 separate messages.",
-        "Keep the single-thread loop intact, but switch `max_tokens` from `2048` to `16384` on the final turn.",
-        "Inspect each log file in an isolated worker call that returns a compact structured violation list, then pass only the 12 compact findings into a final synthesis call.",
-        "Drop every second log file once `messages` exceeds 100,000 tokens to avoid middle-of-context degradation."
+        "Concatenate all 12 audit logs into one 192,000-token user message, instead of sending them as 12 separate messages in the loop.",
+        "Keep the single-thread loop as it is, but raise `max_tokens` from `2048` to `16384` on the final turn so the summary has more room.",
+        "Inspect each log in a separate worker call that returns a short structured violation list, then synthesize from the 12 lists.",
+        "Drop every second log file when `messages` passes 100,000 tokens, so that the middle of the context does not degrade the result."
       ],
       "correct_indices": [
         2
@@ -269,17 +269,17 @@
     {
       "id": "pce_011",
       "domain": "prompt_and_context_engineering",
-      "skill": "long_session_context_management",
+      "skill": "context_management_for_long_running_sessions",
       "difficulty": "medium",
       "select_count": 2,
       "stem_md": "You are writing a custom compaction middleware that replaces older turns in `messages` with a summary message before calling `client.messages.create()`. Reviewing the message trace below, which two structural invariants MUST your compaction middleware preserve to avoid Messages API validation errors? Select 2.",
       "artifact_md": "```json\n[\n  {\"role\": \"user\", \"content\": \"Check order #991 and issue refund if eligible.\"},\n  {\"role\": \"assistant\", \"content\": [{\"type\": \"tool_use\", \"id\": \"toolu_01\", \"name\": \"get_order\", \"input\": {\"id\": \"991\"}}]},\n  {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\", \"tool_use_id\": \"toolu_01\", \"content\": \"{\\\"status\\\":\\\"delivered\\\"}\"}]},\n  {\"role\": \"assistant\", \"content\": \"Order #991 was delivered yesterday. Checking return window...\"},\n  {\"role\": \"user\", \"content\": \"Also check if the customer has VIP status.\"}\n]\n```",
       "options": [
-        "Never split an assistant message containing `tool_use` blocks from the immediately following user message containing the matching `tool_result` blocks.",
-        "Always keep every `tool_result` block's original raw string untouched, because the API validates a cryptographic hash of `tool_result` text.",
-        "Ensure the compacted `messages` list ends with an `assistant` message so Claude continues smoothly.",
-        "Ensure the compacted `messages` array begins with a `user` message and maintains valid alternating `user`/`assistant` roles (merging consecutive messages of the same role if needed).",
-        "Remove all `id` fields from surviving `tool_use` blocks after compaction to prevent duplicate ID collisions."
+        "Never separate an assistant message that has `tool_use` blocks from the next user message that holds the matching `tool_result` blocks.",
+        "Keep each `tool_result` block's raw string unchanged, because the API checks a cryptographic hash of all earlier `tool_result` text.",
+        "Make the compacted `messages` list end with an `assistant` message, so that Claude continues smoothly from the last assistant turn.",
+        "Make the compacted array start with a `user` message and keep valid `user`/`assistant` alternation, merging same-role neighbors.",
+        "Remove the `id` field from every surviving `tool_use` block after compaction, so that no two blocks in the new history share an ID."
       ],
       "correct_indices": [
         0,
@@ -288,7 +288,7 @@
       "rationales": [
         "Correct. Every `tool_use` block must be immediately followed by a `user` turn containing a corresponding `tool_result` with the matching `tool_use_id`; splitting a pair causes a 400 error.",
         "`tool_result` content is not cryptographically signed; replacing old bulky `tool_result` text with a concise placeholder is a standard, valid context-clearing technique.",
-        "Standard turns should end with a `user` message (not an assistant prefill) when asking Claude to respond to the user's latest request.",
+        "A trailing `assistant` message is a prefill, which current models reject with HTTP 400. Compacted history must end with a `user` turn.",
         "Correct. The Messages API requires conversations to start with a `user` role, and merging adjacent same-role turns (e.g., a summary user turn followed by a surviving user turn) preserves clean alternating structure.",
         "Removing `id` from `tool_use` blocks breaks the required `tool_use.id` <-> `tool_result.tool_use_id` linkage and triggers a 400 error."
       ],
@@ -298,16 +298,16 @@
     {
       "id": "pce_012",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "An invoice-ingestion pipeline parses Claude's responses with `json.loads()`. About 4% of responses crash the parser because Claude wraps the JSON in ` ```json ` markdown fences or adds a polite preamble like `Here is the extracted invoice:`. What is the most reliable fix?",
-      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=1024,\n    system=\"Extract invoice fields. Return ONLY valid raw JSON with no markdown or prose.\",\n    messages=[{\"role\": \"user\", \"content\": invoice_text}],\n)\ndata = json.loads(response.content[0].text)\n```",
+      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=1024,\n    system=\"Extract invoice fields. Return ONLY valid raw JSON with no markdown or prose.\",\n    messages=[{\"role\": \"user\", \"content\": invoice_text}],\n)\ndata = json.loads(response.content[0].text)\n```",
       "options": [
-        "Add `IMPORTANT: NEVER USE MARKDOWN FENCES OR YOU WILL BE PENALIZED` in uppercase to the system prompt.",
-        "Use strict JSON Schema structured outputs (`output_config` with `format: {\"type\": \"json_schema\", \"schema\": ...}`) so constrained decoding guarantees raw schema-valid JSON.",
-        "Increase `max_tokens` to `4096` so Claude finishes writing prose before emitting JSON.",
-        "Switch from `json.loads()` to `eval()` so Python tolerates conversational wrappers."
+        "Add `IMPORTANT: NEVER USE MARKDOWN FENCES OR YOU WILL BE PENALIZED` in uppercase letters to the start and end of the system prompt.",
+        "Use strict structured outputs (`output_config.format` with a `json_schema`), so constrained decoding returns raw, schema-valid JSON.",
+        "Increase `max_tokens` to `4096`, so that Claude has room to finish its prose preamble before it starts to write the JSON object.",
+        "Replace `json.loads()` with a regex that strips fences and any text before the first `{`, and keep the same prompt and model call."
       ],
       "correct_indices": [
         1
@@ -316,7 +316,7 @@
         "Stronger prompt wording reduces formatting drift somewhat, but natural-language instructions cannot provide a deterministic guarantee against prose wrappers or syntax errors.",
         "Correct. Strict JSON Schema structured outputs enforce schema-valid JSON at token-generation time via constrained decoding, eliminating markdown fences, preambles, and malformed JSON.",
         "Increasing `max_tokens` does not stop the model from emitting markdown fences or explanatory preambles.",
-        "Using `eval()` on LLM output is a severe arbitrary-code-execution vulnerability and still fails on prose wrappers or JSON booleans (`true`/`null`)."
+        "A strip-regex is a fragile patch: it breaks on braces inside a preamble or on truncated output, and it gives no guarantee that the JSON matches the schema."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -324,16 +324,16 @@
     {
       "id": "pce_013",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "After adopting strict JSON Schema structured outputs for contract extraction, JSON parsing errors dropped to 0%. However, QA discovers that whenever a contract omits a renewal date, Claude fabricates strings like `\"2026-01-01\"` or `\"N/A\"`. Inspecting the schema below, what is the root cause and proper fix?",
       "artifact_md": "```json\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"vendor_name\": { \"type\": \"string\" },\n    \"renewal_date\": { \"type\": \"string\", \"description\": \"ISO date YYYY-MM-DD\" },\n    \"annual_value_usd\": { \"type\": \"number\" }\n  },\n  \"required\": [\"vendor_name\", \"renewal_date\", \"annual_value_usd\"],\n  \"additionalProperties\": false\n}\n```",
       "options": [
-        "Set `\"additionalProperties\": true` so Claude can invent a separate `missing_fields` array instead.",
-        "Remove `\"description\"` from `renewal_date` so Claude is not biased toward outputting a date format.",
-        "Lower `temperature` to `0` while keeping `renewal_date` as a required non-nullable string.",
-        "Make `renewal_date` nullable (e.g., `\"type\": [\"string\", \"null\"]` or `anyOf` with `{\"type\": \"null\"}`) and instruct the model to return `null` when the date is absent from the contract."
+        "Set `\"additionalProperties\": true`, so that Claude can add a separate `missing_fields` array next to the three required fields.",
+        "Remove the `\"description\"` from `renewal_date`, so that Claude is not pushed toward a date format when it fills in that field.",
+        "Add a `\"pattern\"` for `YYYY-MM-DD` to `renewal_date`, so that constrained decoding can only emit a real ISO date for the field.",
+        "Make `renewal_date` nullable (`\"type\": [\"string\", \"null\"]`) and tell the model to return `null` when the contract has no date."
       ],
       "correct_indices": [
         3
@@ -341,7 +341,7 @@
       "rationales": [
         "Strict JSON Schema mode requires `additionalProperties: false`, and allowing extra properties still forces a string value for the required `renewal_date` key.",
         "Removing the format description worsens format consistency and does not solve the constraint that a string must be emitted.",
-        "At `temperature=0`, constrained decoding still forces the model to emit a string for `renewal_date` because `null` is forbidden by the schema.",
+        "A pattern makes the fabricated value look valid (for example `2026-01-01`). The field is still required and non-nullable, so the model must still emit some date when none exists.",
         "Correct. Requiring a non-nullable string forces constrained decoding to emit *some* string even when no date exists. Making the field nullable with explicit abstention guidance gives Claude a clean escape hatch."
       ],
       "is_unscored_eligible": true,
@@ -350,16 +350,16 @@
     {
       "id": "pce_014",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A developer submits the JSON Schema below with strict structured outputs enabled, and the API immediately returns HTTP 400 rejecting the schema definition. What schema change is required for strict JSON Schema conformance?",
       "artifact_md": "```json\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"ticket_id\": { \"type\": \"string\" },\n    \"customer\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"email\": { \"type\": \"string\" },\n        \"tier\": { \"type\": \"string\", \"enum\": [\"free\", \"pro\", \"enterprise\"] }\n      },\n      \"required\": [\"email\", \"tier\"]\n    }\n  },\n  \"required\": [\"ticket_id\", \"customer\"]\n}\n```",
       "options": [
         "Add `\"additionalProperties\": false` to every `\"type\": \"object\"` schema—both the root object and the nested `customer` object.",
-        "Remove the `\"enum\"` constraint from `tier`, because strict JSON Schema does not support enums.",
-        "Change `\"required\"` to an empty array `[]` so constrained decoding can choose keys dynamically.",
-        "Wrap the entire schema inside a top-level `\"type\": \"array\"` because root objects are unsupported."
+        "Remove the `\"enum\"` constraint from `tier`, because strict JSON Schema mode does not support `enum` values on string fields.",
+        "Change `\"required\"` to an empty array `[]` at both levels, so that constrained decoding can choose which keys to emit for each ticket.",
+        "Wrap the whole schema in a top-level `\"type\": \"array\"`, because strict mode does not support an object at the root of the schema."
       ],
       "correct_indices": [
         0
@@ -376,25 +376,25 @@
     {
       "id": "pce_015",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "hard",
       "select_count": 1,
-      "stem_md": "A team extracts complex multi-clause financial risk ratings using adaptive thinking (`thinking: {\"type\": \"adaptive\"}`). Previously they forced structured JSON by defining a dummy tool and passing `tool_choice: {\"type\": \"tool\", \"name\": \"submit_rating\"}`, which now fails with an API error when thinking is enabled. What is the cleanest fix?",
-      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-4-6\",\n    max_tokens=4096,\n    thinking={\"type\": \"adaptive\"},\n    tools=[submit_rating_tool],\n    tool_choice={\"type\": \"tool\", \"name\": \"submit_rating\"},  # Causes 400 with thinking!\n    messages=[{\"role\": \"user\", \"content\": filing_text}],\n)\n```",
+      "stem_md": "A team extracts multi-clause financial risk ratings. On an older model, they forced structured JSON with a dummy tool and `tool_choice: {\"type\": \"tool\", \"name\": \"submit_rating\"}`. After they move the call to `claude-sonnet-5-5` with adaptive thinking, every request returns HTTP 400. What is the cleanest fix?",
+      "artifact_md": "```python\nresponse = client.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=4096,\n    thinking={\"type\": \"adaptive\"},\n    tools=[submit_rating_tool],\n    tool_choice={\"type\": \"tool\", \"name\": \"submit_rating\"},  # 400 on this model\n    messages=[{\"role\": \"user\", \"content\": filing_text}],\n)\n```",
       "options": [
-        "Change `tool_choice` to `{\"type\": \"any\"}` so Claude is still forced to call `submit_rating` while thinking is enabled.",
-        "Keep forced `tool_choice` and pass `budget_tokens: 1024` instead of adaptive thinking.",
-        "Remove the dummy tool and pass the rating JSON Schema via `output_config.format` (`{\"type\": \"json_schema\", \"schema\": ...}`), which works alongside thinking and returns validated JSON directly in the text block.",
-        "Disable thinking permanently and ask Claude to explain its reasoning inside a string field after emitting the rating."
+        "Change `tool_choice` to `{\"type\": \"any\"}`, which still forces a call to `submit_rating` because it is the only tool in the list.",
+        "Keep the forced `tool_choice`, and replace adaptive thinking with `thinking: {\"type\": \"enabled\", \"budget_tokens\": 1024}` on this model.",
+        "Remove the dummy tool and pass the rating schema in `output_config.format` (`json_schema`), which works with adaptive thinking.",
+        "Turn thinking off, and ask Claude to explain its reasoning in a string field that it writes after the rating field in the JSON."
       ],
       "correct_indices": [
         2
       ],
       "rationales": [
-        "`tool_choice: {\"type\": \"any\"}` is also incompatible with extended/adaptive thinking; only `auto` and `none` are permitted when thinking is enabled.",
-        "Fixed-budget thinking has the exact same incompatibility with forced `tool_choice` (`tool` or `any`).",
-        "Correct. `output_config.format` with `json_schema` decouples structured output enforcement from tool calling, works cleanly with adaptive thinking, and avoids dummy tool-call round-trips.",
-        "Disabling thinking sacrifices reasoning accuracy on complex financial clauses, and placing reasoning *after* the rating cannot influence the rating autoregressively."
+        "On `claude-sonnet-5-5`, forced `tool_choice` of type `any` or `tool` returns HTTP 400. Only `auto` and `none` are accepted.",
+        "`budget_tokens` is removed on `claude-sonnet-5-5` (HTTP 400), and forced `tool_choice` is also rejected on this model.",
+        "Correct. `output_config.format` with `json_schema` enforces the output shape without tool calling. It works with adaptive thinking and needs no dummy tool round-trip. If a real tool is needed, use `tool_choice: auto` with `strict: true` and steer from the prompt.",
+        "Turning thinking off gives up reasoning on complex clauses, and reasoning written after the rating cannot influence the rating that was already generated."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"
@@ -402,16 +402,16 @@
     {
       "id": "pce_016",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "A customer-email triage service uses the strict JSON Schema below to route inbound messages. Whenever a user sends a partnership inquiry or a general press question, the classifier routes it to `\"billing\"` or `\"bug_report\"`, frustrating those teams. What schema update solves this cleanly?",
       "artifact_md": "```json\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"category\": {\n      \"type\": \"string\",\n      \"enum\": [\"billing\", \"bug_report\", \"feature_request\", \"account_access\"]\n    },\n    \"summary\": { \"type\": \"string\" }\n  },\n  \"required\": [\"category\", \"summary\"],\n  \"additionalProperties\": false\n}\n```",
       "options": [
-        "Remove the `enum` constraint completely so Claude can invent a brand-new free-text category string on every email.",
-        "Change `category` from `\"string\"` to `\"array\"` so Claude outputs all four categories when unsure.",
-        "Switch the model from Sonnet to Opus without changing the enum list.",
-        "Add an explicit catch-all enum value such as `\"other\"` (or `\"unclassified\"`) and document in the prompt/schema description when to select it."
+        "Remove the `enum` constraint, so that Claude can write a new free-text category string for each email that does not fit the four.",
+        "Change `category` from `\"string\"` to `\"array\"`, so that Claude outputs all four categories whenever it is unsure of the route.",
+        "Switch the classifier from Sonnet to Opus and keep the same four enum values, so that the stronger model routes the edge cases.",
+        "Add a catch-all enum value such as `\"other\"`, and state in the schema description and prompt when the model must select it."
       ],
       "correct_indices": [
         3
@@ -428,16 +428,16 @@
     {
       "id": "pce_017",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "hard",
       "select_count": 1,
       "stem_md": "An expense-audit pipeline uses strict JSON Schema structured outputs to extract `line_items`, `subtotal`, `tax`, and `total`. While 100% of responses match the JSON Schema, 7% fail downstream accounting checks because `sum(line_items) + tax != total` or `invoice_date > due_date`. What is the most effective way to handle these cross-field invariant failures?",
       "artifact_md": "```python\nclass ExpenseReport(BaseModel):\n    invoice_date: date\n    due_date: date\n    line_items: list[LineItem]\n    subtotal: Decimal\n    tax: Decimal\n    total: Decimal\n\n    @model_validator(mode=\"after\")\n    def check_accounting_invariants(self) -> \"ExpenseReport\":\n        calc_sub = sum(item.amount for item in self.line_items)\n        if calc_sub != self.subtotal or (self.subtotal + self.tax) != self.total:\n            raise ValueError(f\"Line items sum to {calc_sub}, tax={self.tax}, total={self.total}\")\n        if self.due_date < self.invoice_date:\n            raise ValueError(f\"due_date {self.due_date} precedes invoice_date {self.invoice_date}\")\n        return self\n```",
       "options": [
-        "Encode the arithmetic equality `sum(line_items) + tax == total` directly inside JSON Schema `pattern` regexes.",
-        "Run deterministic Pydantic validation after generation; on failure, execute a bounded targeted retry that passes the previous JSON output and the exact `ValidationError` message back to Claude.",
-        "Blindly resend the identical single-turn prompt up to 5 times at `temperature=0` until the numbers match.",
-        "Drop the Pydantic `model_validator` because strict JSON Schema guarantees semantic correctness."
+        "Encode the rule `sum(line_items) + tax == total` directly in JSON Schema `pattern` regexes on the `total` and `tax` fields.",
+        "Validate with Pydantic after generation; on failure, run a bounded retry that sends the prior JSON and the exact `ValidationError` back.",
+        "Resend the identical prompt up to 5 times until the numbers match, and keep the first response that passes the accounting checks.",
+        "Drop the Pydantic `model_validator`, because strict JSON Schema mode already guarantees that the values are semantically correct."
       ],
       "correct_indices": [
         1
@@ -445,7 +445,7 @@
       "rationales": [
         "JSON Schema cannot express cross-field arithmetic sums or date comparisons, and complex regexes are unsupported or brittle in constrained decoding.",
         "Correct. Deterministic application-level validation catches cross-field semantic errors, and feeding the specific validation error back in a bounded retry lets Claude inspect and correct the exact discrepancy.",
-        "Blindly retrying the identical prompt at `temperature=0` typically reproduces the exact same mistake without telling the model what failed.",
+        "Blind retries of an identical prompt often reproduce the same mistake, because the model is not told what failed. Each try also costs a full request.",
         "Strict JSON Schema only guarantees structural conformance (types, required keys, enums), not arithmetic accuracy or business invariants."
       ],
       "is_unscored_eligible": true,
@@ -454,17 +454,17 @@
     {
       "id": "pce_018",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "medium",
       "select_count": 2,
       "stem_md": "A team auto-generates a strict JSON Schema from the Pydantic model below and notices poor extraction accuracy—fields like `flag_a` and `code` are filled inconsistently, and retries after validation failures almost always repeat the same mistake. Which two changes will most improve extraction reliability? Select 2.",
       "artifact_md": "```python\nclass ClaimExtraction(BaseModel):\n    id: str\n    flag_a: bool\n    code: str\n    amt: float\n\ndef extract_with_retry(doc: str) -> ClaimExtraction:\n    for _ in range(3):\n        raw = call_claude_structured(doc, ClaimExtraction.model_json_schema())\n        try:\n            return validate_business_rules(raw)\n        except ValueError:\n            continue  # Retry with identical prompt\n    raise RuntimeError(\"Extraction failed\")\n```",
       "options": [
-        "Rename cryptic keys and add explicit `Field(description=...)` documentation and `Literal` / `enum` constraints for bounded categorical fields like `code`.",
-        "Set `extra=\"allow\"` on the Pydantic model so Claude can add arbitrary commentary fields alongside the data.",
-        "Increase the retry loop from 3 to 20 identical attempts so random sampling eventually passes.",
-        "Remove `amt` type validation by changing `amt: float` to `amt: Any`.",
-        "When `validate_business_rules(raw)` raises a `ValueError`, include the previous JSON output and the exact error feedback in the next retry turn instead of resending the unchanged prompt."
+        "Rename cryptic keys, add `Field(description=...)` text, and use `Literal` or `enum` constraints for bounded fields such as `code`.",
+        "Set `extra=\"allow\"` on the Pydantic model, so that Claude can add free-form commentary fields next to the extracted claim data.",
+        "Raise the retry loop from 3 to 20 identical attempts, so that random variation in sampling eventually produces a passing result.",
+        "Change `amt: float` to `amt: Any`, so that amount values that fail type validation no longer cause the retry loop to run again.",
+        "When `validate_business_rules(raw)` raises, send the previous JSON and the exact error in the next retry, not the unchanged prompt."
       ],
       "correct_indices": [
         0,
@@ -483,16 +483,16 @@
     {
       "id": "pce_019",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "During a design review, a stakeholder claims that enabling strict JSON Schema structured outputs eliminates the need for factual grounding checks and evaluation datasets on a medical-record extractor. Which statement accurately describes the boundary of what strict structured outputs guarantee?",
       "artifact_md": null,
       "options": [
-        "Strict structured outputs guarantee both schema compliance and zero factual hallucination because constrained decoding verifies values against the input prompt.",
-        "Strict structured outputs only enforce top-level keys; nested object types must still be checked with regexes.",
-        "Strict structured outputs guarantee syntactic and schema conformance (valid JSON, exact keys, types, and enum values), but they do not guarantee factual accuracy or semantic correctness.",
-        "Strict structured outputs automatically attach Citations API spans to every string property in the returned JSON."
+        "They guarantee schema compliance and zero factual hallucination, because constrained decoding checks values against the prompt.",
+        "They enforce only the top-level keys, so nested object types and their values must still be checked with regexes in application code.",
+        "They guarantee syntax and schema conformance (valid JSON, exact keys, types, enum values), but not factual or semantic accuracy.",
+        "They attach Citations API spans to every string property in the returned JSON, so each extracted value is already grounded."
       ],
       "correct_indices": [
         2
@@ -509,16 +509,16 @@
     {
       "id": "pce_020",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A security-triage pipeline runs Claude without extended thinking (`effort` minimized for low latency) to classify pull requests as `low`, `medium`, or `high` risk using the TypeScript schema below. Analysts notice the model's `rationale` often contradicts its own `risk_level` or rationalizes a wrong snap decision. What schema refinement best improves classification accuracy without adding another API call?",
       "artifact_md": "```typescript\nconst prTriageSchema = {\n  type: \"object\",\n  properties: {\n    risk_level: { type: \"string\", enum: [\"low\", \"medium\", \"high\"] },\n    security_findings: { type: \"array\", items: { type: \"string\" } },\n    rationale: { type: \"string\" },\n  },\n  required: [\"risk_level\", \"security_findings\", \"rationale\"],\n  additionalProperties: false,\n};\n```",
       "options": [
-        "Reorder the schema properties so `security_findings` and `rationale` are generated *before* `risk_level`, allowing the autoregressive model to enumerate evidence before committing to the enum label.",
-        "Remove `rationale` and `security_findings` entirely so the model outputs only `risk_level`.",
-        "Change `risk_level` from an enum to an integer from 1 to 100 without changing property order.",
-        "Keep `risk_level` first and add a second `risk_level_confirmed` field immediately after it."
+        "Reorder the schema so `security_findings` and `rationale` come before `risk_level`, so the model states evidence before the label.",
+        "Remove `rationale` and `security_findings` from the schema, so that the model outputs only the `risk_level` label and nothing else.",
+        "Change `risk_level` from an enum to an integer from 1 to 100, and keep the current property order so that parsers do not break.",
+        "Keep `risk_level` first, and add a second `risk_level_confirmed` field right after it so that the model checks its own first label."
       ],
       "correct_indices": [
         0
@@ -535,17 +535,17 @@
     {
       "id": "pce_021",
       "domain": "prompt_and_context_engineering",
-      "skill": "structured_outputs_and_schemas",
+      "skill": "structured_output_and_defensive_parsing",
       "difficulty": "hard",
       "select_count": 2,
       "stem_md": "A developer attempts to compile a single massive strict JSON Schema for a 40-page M&A contract with 55 nested objects, recursive self-references, and complex lookahead regexes on string fields. Compilation fails with schema-complexity/unsupported-feature errors and slow first-request latency. Which two design changes should they make? Select 2.",
       "artifact_md": "```json\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"parties\": { \"$ref\": \"#/$defs/EntityNode\" },\n    \"iban\": { \"type\": \"string\", \"pattern\": \"^(?=[A-Z]{2}\\d{2})[A-Z0-9]{15,34}$\" },\n    \"clauses\": { \"type\": \"array\", \"minItems\": 1, \"maxItems\": 500 }\n  },\n  \"$defs\": {\n    \"EntityNode\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"name\": { \"type\": \"string\" },\n        \"parent\": { \"$ref\": \"#/$defs/EntityNode\" }\n      }\n    }\n  }\n}\n```",
       "options": [
-        "Keep the recursive schema intact and switch to `claude-haiku-4-5` because smaller models compile complex grammars faster.",
-        "Remove `additionalProperties: false` from all nested objects so grammar compilation skips them.",
-        "Decompose extraction into smaller, focused schemas (or flatten deep/recursive structures into bounded lists of parent-ID references) per extraction stage.",
-        "Replace unsupported regex lookaheads and heavy numeric bounds in the schema with concise format descriptions in the schema plus deterministic post-validation in application code.",
-        "Disable structured outputs completely and ask Claude to emit pipe-delimited CSV lines instead."
+        "Keep the recursive schema as it is, and switch to `claude-haiku-5-5`, because smaller models compile complex schema grammars faster.",
+        "Remove `additionalProperties: false` from all nested objects, so that grammar compilation can skip those objects and finish faster.",
+        "Split extraction into smaller focused schemas per stage, or flatten deep recursion into bounded lists that use parent-ID references.",
+        "Replace unsupported regex lookaheads and heavy numeric bounds with short format descriptions, and validate those rules in app code.",
+        "Turn off structured outputs, and ask Claude to emit pipe-delimited CSV lines that the application then splits into the 55 objects."
       ],
       "correct_indices": [
         2,
@@ -564,16 +564,16 @@
     {
       "id": "pce_022",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "A legal-research application wants Claude to answer questions grounded in uploaded policy documents and return verifiable, exact character-span citations pointing back to the original text. How should the request payload be structured to use Anthropic's native Citations API?",
       "artifact_md": "```python\n# Current payload passes raw text with no Citations API document block\nmessages = [\n    {\n        \"role\": \"user\",\n        \"content\": f\"Policy A:\\n{policy_a_text}\\n\\nQuestion: {user_query}\",\n    }\n]\n```",
       "options": [
-        "Add `\"enable_citations\": true` as a top-level parameter to `client.messages.create()` while leaving `messages` as a plain string.",
-        "Wrap `policy_a_text` in Markdown triple backticks and instruct Claude to append `[start:end]` character offsets.",
-        "Set `tool_choice: {\"type\": \"auto\"}` and ask Claude to call a `cite_text` tool for every sentence.",
-        "Pass each source as a `{\"type\": \"document\", \"source\": {\"type\": \"text\", \"media_type\": \"text/plain\", \"data\": ...}, \"title\": ..., \"citations\": {\"enabled\": true}}` content block alongside the user's question block."
+        "Add `\"enable_citations\": true` as a top-level parameter to `client.messages.create()`, and leave `messages` as one plain string with the documents.",
+        "Wrap `policy_a_text` in Markdown code fences, and tell Claude to append `[start:end]` character offsets after each claim it makes.",
+        "Set `tool_choice: {\"type\": \"auto\"}` and give Claude a `cite_text` tool that it must call once for every sentence in its answer.",
+        "Send each source as a `document` content block (`source` of type `text`, a `title`, and `citations: {\"enabled\": true}`) with the question."
       ],
       "correct_indices": [
         3
@@ -590,16 +590,16 @@
     {
       "id": "pce_023",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A frontend engineer is building a citation highlighter that parses Citations API responses across plain-text policies, uploaded PDFs, and pre-chunked knowledge-base articles. Inspecting the response block below, which citation location types must the UI handle across those three document source formats?",
       "artifact_md": "```json\n{\n  \"type\": \"text\",\n  \"text\": \"Standard equipment returns must be initiated within 30 calendar days.\",\n  \"citations\": [\n    {\n      \"type\": \"char_location\",\n      \"cited_text\": \"Returns of standard hardware are accepted within 30 calendar days of delivery.\",\n      \"document_index\": 0,\n      \"document_title\": \"Hardware Return Policy\",\n      \"start_char_index\": 412,\n      \"end_char_index\": 488\n    }\n  ]\n}\n```",
       "options": [
-        "`line_location` for plain text, `char_location` for PDFs, and `xpath_location` for custom content blocks.",
-        "`char_location` for plain-text documents, `page_location` for PDF documents, and `content_block_location` for custom content-block documents.",
-        "`char_location` exclusively—the API normalizes PDFs and custom content blocks into character offsets automatically.",
-        "`token_location` for plain text and `byte_location` for binary PDFs."
+        "`line_location` for plain-text documents, `char_location` for PDF documents, and `xpath_location` for custom content blocks.",
+        "`char_location` for plain-text documents, `page_location` for PDFs, and `content_block_location` for custom-content documents.",
+        "`char_location` only, because the API converts PDF pages and custom content blocks into character offsets before it returns them.",
+        "`token_location` for plain-text documents and `byte_location` for PDFs, because the API cites by token and raw byte position."
       ],
       "correct_indices": [
         1
@@ -616,16 +616,16 @@
     {
       "id": "pce_024",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A RAG platform already splits regulatory filings into clean clause-level chunks stored with database IDs (`clause_001`, `clause_002`, ...). When they pass the joined text as a `text/plain` document block, the Citations API splits sentences differently and returns raw character offsets that don't align neatly with their clause IDs. How can they make Citations API references map directly to their own clause boundaries?",
       "artifact_md": "```python\nclauses = [\n    {\"id\": \"clause_001\", \"text\": \"Section 1.1: Vendor shall maintain SOC 2 Type II certification.\"},\n    {\"id\": \"clause_002\", \"text\": \"Section 1.2: Subprocessors require 30 days prior written notice.\"},\n]\n```",
       "options": [
-        "Encode the clauses as a base64 PDF so `page_location` maps one clause per PDF page.",
-        "Disable `citations` on the document block and ask Claude to print `clause_001` inside parentheses.",
-        "Pass a `document` block with `source: {\"type\": \"content\", \"content\": [{\"type\": \"text\", \"text\": c[\"text\"]} for c in clauses]}` and `citations: {\"enabled\": true}`, then map `start_block_index`/`end_block_index` back to `clauses[i][\"id\"]`.",
-        "Insert `\\n\\n---\\n\\n` between clauses in a `text/plain` block; the Citations API automatically converts separator lines into `content_block_location`."
+        "Encode the clauses as a base64 PDF with one clause per page, so that each `page_location` result maps to exactly one clause ID.",
+        "Turn off `citations` on the document block, and tell Claude to print the matching `clause_001`-style ID in parentheses after each claim.",
+        "Send a `document` with `source: {\"type\": \"content\", ...}` (one text block per clause) and map `start_block_index` to the clause IDs.",
+        "Put `\\n\\n---\\n\\n` between the clauses in a `text/plain` block; the API converts separator lines into `content_block_location`."
       ],
       "correct_indices": [
         2
@@ -642,16 +642,16 @@
     {
       "id": "pce_025",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "easy",
       "select_count": 1,
       "stem_md": "A retrieval pipeline feeds 8 retrieved knowledge-base chunks into a prompt where Citations API document blocks are not used (e.g., inside a tool result returned to an agent). Currently the chunks are joined with `\"\\n\\n\"`, and Claude frequently attributes a quote from chunk 3 to chunk 4's title. What prompt-formatting change best fixes source boundary confusion?",
       "artifact_md": "```xml\n<documents>\n  <document index=\"1\">\n    <source>security-policy-2026.md</source>\n    <document_content>All API keys must rotate every 90 days.</document_content>\n  </document>\n  <document index=\"2\">\n    <source>contractor-faq.md</source>\n    <document_content>Temporary badges expire after 14 days.</document_content>\n  </document>\n</documents>\n```",
       "options": [
-        "Wrap each retrieved chunk in explicit XML tags (`<document index=\"...\">`, `<source>`, `<document_content>`) as shown so metadata and text boundaries are unambiguous.",
-        "Remove all source filenames from the prompt so Claude cannot mix up titles.",
-        "Concatenate all 8 chunks into a single paragraph separated by spaces to reduce token count.",
-        "Shuffle the chunk order randomly on every retry until the attribution matches."
+        "Wrap each chunk in explicit XML tags (`<document index=\"...\">`, `<source>`, `<document_content>`) so text and metadata stay separate.",
+        "Remove all source filenames from the prompt, so that Claude has no titles to mix up when it quotes text from the eight chunks.",
+        "Join all 8 chunks into one paragraph separated by spaces, so that the prompt uses fewer tokens and Claude reads it as one source.",
+        "Shuffle the chunk order at random on every retry, and keep the first answer whose attribution matches the source of the quote."
       ],
       "correct_indices": [
         0
@@ -668,16 +668,16 @@
     {
       "id": "pce_026",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "An enterprise policy assistant uses the Citations API on uploaded handbooks. The team wants Claude to know internal metadata about each handbook (such as its department owner and effective date) to disambiguate older vs newer editions, WITHOUT that internal metadata ever being returned as a `cited_text` quote to end users. How should they pass that metadata?",
       "artifact_md": "```python\ndoc_block = {\n    \"type\": \"document\",\n    \"source\": {\n        \"type\": \"text\",\n        \"media_type\": \"text/plain\",\n        \"data\": handbook_body,\n    },\n    \"title\": \"Travel & Expense Policy\",\n    # Where should non-cited provenance metadata go?\n    \"citations\": {\"enabled\": True},\n}\n```",
       "options": [
-        "Prepend the internal metadata to the top of `source[\"data\"]` and ask Claude not to quote line 1.",
-        "Pass the metadata as a second `document` block with `citations: {\"enabled\": True}`.",
-        "Omit the metadata from the API call and filter it out on the client after generation.",
-        "Place the metadata in the `document` block's optional `\"context\"` field, which informs Claude about the document without being citable as `cited_text`."
+        "Prepend the internal metadata to the top of `source[\"data\"]`, and tell Claude in the prompt that it must never quote that first line.",
+        "Pass the metadata as a second `document` block with `citations: {\"enabled\": True}`, next to the main handbook document block.",
+        "Leave the metadata out of the API call, and filter any metadata text out of the response on the client after generation is done.",
+        "Put the metadata in the `document` block's optional `context` field, which Claude reads but which is never returned as `cited_text`."
       ],
       "correct_indices": [
         3
@@ -694,22 +694,22 @@
     {
       "id": "pce_027",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "hard",
       "select_count": 1,
       "stem_md": "A benefits Q&A assistant receives two retrieved policy chunks covering US and UK parental leave. When an employee asks, *\"How many weeks of paid parental leave do Germany-based employees receive?\"*, Claude answers *\"Typically 16 weeks, aligned with the international policy\"*—even though Germany is never mentioned. Inspecting the prompt below, which update best prevents this unsupported extrapolation?",
       "artifact_md": "```xml\n<system>\nYou are a helpful HR assistant. Always give the employee a clear, actionable\nanswer using the provided documents and your best judgment.\n</system>\n<documents>\n  <document index=\"1\"><source>US-Benefits-2026.md</source><document_content>US full-time employees receive 16 weeks paid parental leave.</document_content></document>\n  <document index=\"2\"><source>UK-Benefits-2026.md</source><document_content>UK full-time employees receive 18 weeks paid parental leave.</document_content></document>\n</documents>\n```",
       "options": [
-        "Increase `temperature` to `0.8` so Claude hedges its guesses more conservatively.",
-        "Remove the \"use your best judgment\" directive and add explicit grounding and abstention rules: answer strictly from the provided documents, cite supporting text before concluding, and state clearly that the provided documents do not cover Germany when evidence is absent.",
-        "Instruct Claude to always pick the lower number (16 weeks) whenever a region is missing so employees are not over-promised.",
-        "Append a third document stating `Germany is in Europe` so Claude has more geographic context."
+        "Ask Claude to add a confidence score from 0 to 1 after each answer, and show answers under 0.5 with a warning banner in the UI.",
+        "Remove the \"best judgment\" directive; tell Claude to answer only from the documents, cite first, and say when they do not cover Germany.",
+        "Tell Claude to always pick the lower number (16 weeks) when a region is missing, so that employees are never promised too much leave.",
+        "Append a third document that states `Germany is in Europe`, so that Claude has more geographic context for the regional policies."
       ],
       "correct_indices": [
         1
       ],
       "rationales": [
-        "Raising temperature increases randomness and hallucination risk rather than enforcing grounded abstention.",
+        "Self-reported confidence is poorly calibrated, and the prompt still tells Claude to guess. A fabricated answer with a banner is still fabricated policy guidance.",
         "Correct. Telling the model to \"always give a clear answer using your best judgment\" actively encourages extrapolation. Explicit strict-grounding and abstention rules instruct Claude to acknowledge missing coverage instead of guessing.",
         "Returning the US number for Germany is still fabricated policy guidance that can create legal/HR liability.",
         "Adding generic geography facts does not supply Germany's leave policy and does not fix the prompt's pressure to fabricate an answer."
@@ -720,17 +720,17 @@
     {
       "id": "pce_028",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "hard",
       "select_count": 2,
       "stem_md": "A regulated financial-research app uses the Citations API and requires strict auditability: every factual statement displayed to analysts must be backed by a verified span in the retrieved filings. Inspecting the response-processing snippet below, which two verification checks should the backend enforce before publishing an answer? Select 2.",
       "artifact_md": "```python\ndef render_answer(content_blocks: list[dict], source_docs: list[str]) -> str:\n    # Currently concatenates all text blocks without checking citation metadata\n    return \"\".join(block[\"text\"] for block in content_blocks if block[\"type\"] == \"text\")\n```",
       "options": [
-        "Reject any response whose `citations` array references more than one `document_index`.",
-        "Verify that each citation's `document_index` and location bounds (`start_char_index`/`end_char_index` or block/page indices) resolve cleanly against `source_docs` and match the expected source slice.",
-        "Strip the `citations` field before storing audit logs to save database space.",
-        "Verify that `len(cited_text)` equals `len(block['text'])` so Claude is forbidden from synthesizing across sentences.",
-        "Inspect factual claim text blocks for missing/empty `citations` lists and flag or route uncited assertions for abstention/review rather than rendering them as verified facts."
+        "Reject every response in which the `citations` array references more than one `document_index`, so that each answer has one source.",
+        "Check that each citation's `document_index` and location bounds (char, page, or block indices) resolve inside `source_docs` correctly.",
+        "Strip the `citations` field before the response is stored in the audit log, so that the audit database uses less storage space.",
+        "Check that `len(cited_text)` equals `len(block['text'])`, so that Claude cannot combine information from more than one sentence.",
+        "Flag factual text blocks that have missing or empty `citations` lists, and route those uncited claims to review instead of display."
       ],
       "correct_indices": [
         1,
@@ -749,16 +749,16 @@
     {
       "id": "pce_029",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "medium",
       "select_count": 1,
       "stem_md": "A compliance RAG system slices 80-page policy manuals into fixed 150-token chunks with zero overlap. Even with Citations API enabled, Claude frequently gives wrong answers on fee tables and exception clauses (e.g., stating a general rule while missing the \"Except for Enterprise accounts\" sentence immediately below it). What chunking change most directly improves grounding fidelity?",
       "artifact_md": null,
       "options": [
-        "Switch to structure-aware chunking (respecting headings, full tables, and paragraph/clause boundaries) with modest overlap and prepend each chunk's section hierarchy header (e.g., `Section 4 > Refunds > Exceptions`).",
-        "Shrink chunks further to 50 tokens each so retrieval returns finer-grained matches.",
-        "Remove all section headings and table headers before indexing to save embedding tokens.",
-        "Disable overlap permanently and sort retrieved chunks alphabetically by first word."
+        "Chunk by structure (headings, whole tables, clause boundaries) with modest overlap, and prepend each chunk's section path header.",
+        "Shrink the chunks further to 50 tokens each, so that retrieval returns finer-grained matches for questions about fee exceptions.",
+        "Remove all section headings and table headers before indexing, so that embeddings spend their tokens on the policy text itself.",
+        "Keep zero overlap, and sort the retrieved chunks alphabetically by their first word so that related clauses appear next to each other."
       ],
       "correct_indices": [
         0
@@ -775,16 +775,16 @@
     {
       "id": "pce_030",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "hard",
       "select_count": 1,
       "stem_md": "A procurement assistant retrieves two documents for a vendor's payment-terms query: a 2024 Master Services Agreement specifying Net 45, and a 2026 Amendment #2 updating payment terms to Net 30. Sometimes Claude cites only the 2024 MSA and ignores the amendment; other times it blends both without noting the conflict. What grounding instruction best handles multi-document conflicts?",
       "artifact_md": "```xml\n<documents>\n  <document index=\"1\">\n    <source>MSA-2024-03-01.pdf</source>\n    <document_content>Section 5.2: Invoices are payable Net 45 from receipt.</document_content>\n  </document>\n  <document index=\"2\">\n    <source>MSA-Amendment-2-2026-01-15.pdf</source>\n    <document_content>Section 5.2 is hereby amended to read: Invoices are payable Net 30 from receipt.</document_content>\n  </document>\n</documents>\n```",
       "options": [
-        "Instruct Claude to always trust `<document index=\"1\">` when documents disagree because the retriever ranks documents by cosine similarity.",
-        "Instruct Claude to average conflicting numeric terms (Net 37.5) so both documents are represented.",
-        "Instruct Claude to check all provided documents for updates or contradictions, cite both the original clause and the superseding amendment with effective dates, and explicitly surface any unresolved conflict.",
-        "Instruct Claude to abstain completely whenever two documents mention the same section number."
+        "Tell Claude to always trust `<document index=\"1\">` when documents disagree, because the retriever ranks documents by similarity.",
+        "Tell Claude to average conflicting numeric terms (Net 37.5), so that both of the documents are represented fairly in the answer.",
+        "Tell Claude to check all documents for later changes, cite the original clause and the amendment with dates, and state any conflict.",
+        "Tell Claude to refuse to answer whenever two documents mention the same section number, so that it never cites a conflicting term."
       ],
       "correct_indices": [
         2
@@ -801,17 +801,17 @@
     {
       "id": "pce_031",
       "domain": "prompt_and_context_engineering",
-      "skill": "document_grounding_and_citations",
+      "skill": "grounding_and_source_citation",
       "difficulty": "easy",
       "select_count": 2,
       "stem_md": "An engineering lead is deciding between prompting Claude in plain text to add `[Doc 1: \"...\"]` quotes versus enabling Anthropic's native Citations API on `document` blocks. Reviewing the sample Citations API output below, what are two key advantages of the native Citations API? Select 2.",
       "artifact_md": "```json\n{\n  \"type\": \"text\",\n  \"text\": \"Enterprise SLA uptime is guaranteed at 99.95%.\",\n  \"citations\": [\n    {\n      \"type\": \"page_location\",\n      \"cited_text\": \"We guarantee 99.95% monthly uptime for Enterprise tier deployments.\",\n      \"document_index\": 1,\n      \"document_title\": \"Enterprise-SLA-2026.pdf\",\n      \"start_page_number\": 4,\n      \"end_page_number\": 5\n    }\n  ]\n}\n```",
       "options": [
-        "Returned `cited_text` strings are extracted verbatim from the provided source documents rather than paraphrased or misquoted by free-form generation.",
-        "Enabling the Citations API automatically retrieves missing documents from the internet if the answer is not in the provided files.",
-        "Structured location metadata (`document_index`, `char_location`, `page_location`, or `content_block_location`) allows deterministic UI deep-linking and highlighting without brittle regex parsing.",
-        "Enabling the Citations API eliminates the need for chunking or retrieval because it expands the context window to 10 million tokens.",
-        "The Citations API guarantees that Claude will never emit an uncited opinion unless `temperature=0`."
+        "`cited_text` strings are extracted verbatim from the source documents, not paraphrased or misquoted by free-form generation.",
+        "The Citations API retrieves missing documents from the internet automatically when the answer is not in the files you provided.",
+        "Structured location data (`document_index` plus char, page, or block locations) supports deterministic UI highlighting and audits.",
+        "The Citations API removes the need for chunking and retrieval, because it expands the model's context window to 10 million tokens.",
+        "The Citations API guarantees that Claude never writes an uncited sentence, so the app does not need its own grounding checks."
       ],
       "correct_indices": [
         0,
@@ -822,7 +822,7 @@
         "The Citations API grounds responses strictly in the documents you pass in the request; it does not perform web search.",
         "Correct. Machine-readable document indices and character/page/block offsets make UI highlighting and audit verification deterministic.",
         "Citations do not change the model's context window limit; retrieval and chunking remain necessary for large corpora.",
-        "The Citations API still allows uncited text blocks (such as transitions or ungrounded remarks) if the prompt doesn't enforce strict grounding and abstention."
+        "The Citations API still allows uncited text blocks (transitions or ungrounded remarks). The application must check for uncited claims itself."
       ],
       "is_unscored_eligible": true,
       "source": "seed-v1"

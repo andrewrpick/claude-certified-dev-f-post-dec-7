@@ -19,7 +19,9 @@ from ccdvf_prep.db import complete_session, create_session, record_attempt
 from ccdvf_prep.engine import (
     MockExamItem,
     check_mock_readiness,
+    count_mock_overlap,
     evaluate_mock_attempts,
+    get_mock_seen_question_ids,
     grade_response,
     sample_mock_exam,
     update_review_state_for_attempt,
@@ -98,7 +100,9 @@ def _submit_mock_exam(state: dict, *, auto_submitted: bool = False) -> None:
 
 def _start_new_mock() -> None:
     conn = get_db()
+    seen_ids = get_mock_seen_question_ids(conn)
     items = sample_mock_exam(conn)
+    overlap = count_mock_overlap(items, seen_ids)
     session_id = f"mock_{uuid.uuid4().hex[:12]}"
     create_session(
         conn,
@@ -124,6 +128,7 @@ def _start_new_mock() -> None:
         "confirm_submit": False,
         "attempts": [],
         "evaluation": None,
+        "overlap": overlap,
     }
 
 
@@ -141,8 +146,10 @@ def _render_pre_exam() -> None:
               `00:00`.
             - **Zero feedback during the exam** — full rationales and scored/unscored labels unlock
               after submission.
-            - **Simulated scaled score:** `100–1,000` (pass `>= {PASSING_SCORE}`), computed
-              strictly from the {SCORED_ITEMS} scored items.
+            - **Estimated scaled score:** `100–1,000` (pass `>= {PASSING_SCORE}`), computed
+              strictly from the {SCORED_ITEMS} scored items with a linear mapping
+              ({PASSING_SCORE} ≈ 42/60 correct). The official conversion is not published, so
+              this is an estimate; treat scores near the pass mark as borderline.
             """
         )
 
@@ -171,6 +178,22 @@ def _render_pre_exam() -> None:
         )
         return
 
+    seen_count = len(get_mock_seen_question_ids(conn))
+    unseen_count = max(0, readiness.total_available - seen_count)
+    if seen_count and unseen_count < TOTAL_ITEMS:
+        render_callout(
+            f"Only {unseen_count} items in your bank have not appeared in an earlier mock. "
+            f"The next mock reuses at least {TOTAL_ITEMS - unseen_count} items you have seen, "
+            "so its score will overstate readiness. Add new items before you rely on it.",
+            title="Mock overlap",
+            tone="warning",
+        )
+    elif seen_count:
+        st.caption(
+            f"{unseen_count} items have not appeared in an earlier mock; the sampler uses "
+            "unseen items first."
+        )
+
     if st.button("Start 120-Minute Full Mock Exam", type="primary"):
         _start_new_mock()
         st.rerun()
@@ -190,14 +213,14 @@ def _render_results(state: dict) -> None:
 
     if evaluation.passed:
         render_callout(
-            f"Simulated Scaled Score: {evaluation.scaled_score} / 1,000 "
+            f"Estimated Scaled Score: {evaluation.scaled_score} / 1,000 "
             f"(Passing threshold: {PASSING_SCORE}).",
             title="Passed",
             tone="success",
         )
     else:
         render_callout(
-            f"Simulated Scaled Score: {evaluation.scaled_score} / 1,000 "
+            f"Estimated Scaled Score: {evaluation.scaled_score} / 1,000 "
             f"(Passing threshold: {PASSING_SCORE}). Focus on high-impact missed domains below.",
             title="Below Passing Threshold",
             tone="error",
@@ -206,9 +229,9 @@ def _render_results(state: dict) -> None:
     render_kpi_row(
         [
             KpiItem(
-                label="Scaled Score",
+                label="Est. Scaled Score",
                 value=f"{evaluation.scaled_score}",
-                subtext=f"Pass ≥ {PASSING_SCORE} · Scale 100–1,000",
+                subtext=f"Pass ≥ {PASSING_SCORE} · Linear estimate, not official",
                 tone="success" if evaluation.passed else "error",
             ),
             KpiItem(
@@ -311,6 +334,9 @@ def render_simulator_page() -> None:
     answered_count = sum(
         1 for i in range(len(items)) if len(state["answers"].get(i, ())) == expected_counts[i]
     )
+
+    if state.get("overlap"):
+        st.caption(f"Note: {state['overlap']} of {TOTAL_ITEMS} items appeared in an earlier mock.")
 
     render_mock_countdown_timer(
         started_monotonic=state["started_monotonic"],

@@ -1,10 +1,10 @@
 ---
-title: "Domain 7: Claude Code (8%)"
+title: "Domain 3: Claude Code (8%)"
 domain: claude_code
 summary: "Claude Code surfaces (CLI/IDE/web), CLAUDE.md and settings.json hierarchy, permission/headless modes, and Skills and lifecycle hooks."
 ---
 
-# Domain 7: Claude Code (8% — ~5 Scored Items)
+# Domain 3: Claude Code (8% — ~5 Scored Items)
 
 Claude Code questions test whether you know **where** configuration belongs, **which layer wins** when settings conflict, how to run Claude Code safely in **non-interactive CI**, and when to use **probabilistic guidance** (`CLAUDE.md`, `.claude/rules/`, Skills) versus **deterministic harness enforcement** (`settings.json` permissions, managed policies, lifecycle hooks).
 
@@ -12,7 +12,7 @@ Claude Code questions test whether you know **where** configuration belongs, **w
 
 ---
 
-<!-- skill: claude_code_surfaces_and_config -->
+<!-- skill: claude_code_operation -->
 
 ## 1. Claude Code Surfaces, `CLAUDE.md`, and `settings.json`
 
@@ -81,8 +81,6 @@ repo/
 - **Exam Trap:** Never put JSON permission rules in `CLAUDE.md` or prose coding guidelines in `settings.json`—and remember that `.claude/settings.local.json` overrides shared `.claude/settings.json`, while enterprise managed settings override everything.
 
 ---
-
-<!-- skill: permissions_and_headless_modes -->
 
 ## 2. Permission Modes, Headless CI Execution, and Output Formats
 
@@ -158,7 +156,7 @@ When `subtype` is `"error_max_turns"` (`is_error: true`), the CI job **must trea
 
 ---
 
-<!-- skill: skills_and_hooks_automation -->
+<!-- skill: claude_code_customization_and_extension -->
 
 ## 3. Claude Code Skills, Subagents, and Lifecycle Hooks
 

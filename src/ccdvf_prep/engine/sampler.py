@@ -104,17 +104,50 @@ def check_mock_readiness(conn: sqlite3.Connection) -> MockReadiness:
     )
 
 
+def get_mock_seen_question_ids(conn: sqlite3.Connection) -> set[str]:
+    """Return IDs of questions that appeared in any earlier mock exam session."""
+    rows = conn.execute(
+        "SELECT DISTINCT a.question_id FROM attempts a "
+        "JOIN sessions s ON s.id = a.session_id WHERE s.mode = ?",
+        ("mock",),
+    ).fetchall()
+    return {row[0] for row in rows}
+
+
+def _unseen_first(
+    pool: list[Question], seen_ids: set[str], generator: random.Random
+) -> list[Question]:
+    """Shuffle a pool, then order it so items never used in a mock come first."""
+    unseen = [q for q in pool if q.id not in seen_ids]
+    seen = [q for q in pool if q.id in seen_ids]
+    generator.shuffle(unseen)
+    generator.shuffle(seen)
+    return unseen + seen
+
+
+def count_mock_overlap(items: list[MockExamItem], seen_ids: set[str]) -> int:
+    """Count items in a sampled mock that already appeared in an earlier mock."""
+    return sum(1 for item in items if item.question.id in seen_ids)
+
+
 def sample_mock_exam(
     conn: sqlite3.Connection,
     *,
     rng: random.Random | None = None,
+    prefer_unseen: bool = True,
 ) -> list[MockExamItem]:
-    """Sample 60 blueprint-weighted scored items + 10 distinct unscored items, shuffled."""
+    """Sample 60 blueprint-weighted scored items + 10 distinct unscored items, shuffled.
+
+    With ``prefer_unseen`` (the default), items that never appeared in an earlier mock
+    session are used first, and already-seen items fill only the remaining slots. Use
+    :func:`get_mock_seen_question_ids` and :func:`count_mock_overlap` to report overlap.
+    """
     readiness = check_mock_readiness(conn)
     if not readiness.is_ready:
         raise InsufficientQuestionsError(readiness)
 
     generator = rng if rng is not None else random.Random()
+    seen_ids = get_mock_seen_question_ids(conn) if prefer_unseen else set()
     taxonomy = load_taxonomy()
     all_questions = list_questions(conn)
     by_domain: dict[str, list[Question]] = {d.id: [] for d in taxonomy}
@@ -125,24 +158,37 @@ def sample_mock_exam(
     # First reserve 10 distinct unscored-eligible items without violating any domain's
     # required scored count: pick from domains that currently have surplus > 0.
     surplus_by_domain = {d.id: len(by_domain[d.id]) - d.scored_item_count for d in taxonomy}
-    unscored_candidates: list[Question] = []
+    # Two tiers so that unscored picks do not use up the unseen items that a domain needs
+    # for its scored slots: tier 1 holds unseen items beyond that need; tier 2 the rest.
+    primary: list[Question] = []
+    secondary: list[Question] = []
     for d in taxonomy:
-        if surplus_by_domain[d.id] > 0:
-            eligible = [q for q in by_domain[d.id] if q.is_unscored_eligible]
-            generator.shuffle(eligible)
-            # Only up to surplus_by_domain[d.id] from this domain can become unscored
-            unscored_candidates.extend(eligible[: surplus_by_domain[d.id]])
+        if surplus_by_domain[d.id] <= 0:
+            continue
+        unseen_count = sum(1 for q in by_domain[d.id] if q.id not in seen_ids)
+        unseen_spare = max(0, unseen_count - d.scored_item_count)
+        eligible = _unseen_first(
+            [q for q in by_domain[d.id] if q.is_unscored_eligible], seen_ids, generator
+        )
+        # Only up to surplus_by_domain[d.id] from this domain can become unscored
+        eligible = eligible[: surplus_by_domain[d.id]]
+        tier1 = [q for q in eligible if q.id not in seen_ids][:unseen_spare]
+        tier1_ids = {q.id for q in tier1}
+        primary.extend(tier1)
+        secondary.extend(q for q in eligible if q.id not in tier1_ids)
 
-    if len(unscored_candidates) < UNSCORED_ITEMS:
+    if len(primary) + len(secondary) < UNSCORED_ITEMS:
         raise InsufficientQuestionsError(readiness)
 
-    unscored_selected = generator.sample(unscored_candidates, k=UNSCORED_ITEMS)
+    generator.shuffle(primary)
+    secondary = _unseen_first(secondary, seen_ids, generator)
+    unscored_selected = (primary + secondary)[:UNSCORED_ITEMS]
     unscored_ids = {q.id for q in unscored_selected}
 
     scored_selected: list[Question] = []
     for d in taxonomy:
         remaining = [q for q in by_domain[d.id] if q.id not in unscored_ids]
-        picked = generator.sample(remaining, k=d.scored_item_count)
+        picked = _unseen_first(remaining, seen_ids, generator)[: d.scored_item_count]
         scored_selected.extend(picked)
 
     combined: list[tuple[Question, bool]] = [(q, True) for q in scored_selected] + [

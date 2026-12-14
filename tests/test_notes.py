@@ -83,7 +83,7 @@ summary: Quick notes on grounding.
 
 # Custom Prompting Notes
 
-<!-- skill: document_grounding_and_citations -->
+<!-- skill: grounding_and_source_citation -->
 ## Document Grounding
 Always enable citations on document blocks to verify quotes.
 
@@ -107,7 +107,7 @@ Do not rely on memory when source evidence is missing.
     assert guide.title == "Custom Prompting Notes"
 
     section = get_skill_study_section(
-        "prompt_and_context_engineering", "document_grounding_and_citations", notes_dir
+        "prompt_and_context_engineering", "grounding_and_source_citation", notes_dir
     )
     assert section is not None
     assert "enable citations" in section.body_md

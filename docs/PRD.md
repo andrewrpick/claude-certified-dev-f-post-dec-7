@@ -20,14 +20,14 @@ The application's question weighting, timer, and scoring engine must enforce the
 
 | Domain | Post-Dec 7 Weight | Approx. Scored Items | High-Priority Focus Areas |
 | :--- | :---: | :---: | :--- |
-| Applications and Integration | 20% | ~12 | Messages API, streaming, stop reasons, Files API, batch vs. realtime, error handling |
-| Agents and Workflows | 17% | ~10 | Workflow vs. agent criteria, Claude Managed Agents, Agent SDK hooks, trace diagnosis |
-| Prompt and Context Engineering | 15% | ~9 | Long-session management, structured outputs, document grounding with citations |
-| Model Selection and Optimization | 12% | ~7 | Adaptive thinking and effort levels, model tiers, prompt caching breakpoints, cost levers |
-| Eval, Testing, and Debugging | 10% | ~6 | Golden sets, behavioral assertions, calibrated LLM-as-judge, failure mode analysis |
-| Tools and MCP | 10% | ~6 | Tool descriptions, structured error recovery, client vs. server tools, MCP (stdio/HTTP, auth) |
-| Claude Code | 8% | ~5 | Surfaces (CLI/IDE/web), `CLAUDE.md`, `settings.json`, permission/headless modes, Skills/hooks |
-| Security and Safety | 8% | ~5 | Prompt injection, deterministic guardrails, least privilege, hooks, key management |
+| Applications and Integration (D2) | 20% | ~12 | Messages API mechanics, application boundary and surface behavior, configuration and SDLC integration, integration resilience |
+| Agents and Workflows (D1) | 17% | ~10 | Architecture and runtime selection, Agent SDK construction and hooks, agent pattern diagnosis |
+| Prompt and Context Engineering (D6) | 15% | ~9 | Context management for long sessions, prompt revision, structured output and defensive parsing, grounding and citation |
+| Model Selection and Optimization (D5) | 12% | ~7 | Generation mechanics and model options, model tier selection and release planning, cost diagnosis and optimization |
+| Eval, Testing, and Debugging (D4) | 10% | ~6 | Evaluation design, failure-mode diagnosis |
+| Tools and MCP (D8) | 10% | ~6 | Tool design and response shaping, MCP server development and integration, capability mechanism selection |
+| Claude Code (D3) | 8% | ~5 | Claude Code operation, customization and extension |
+| Security and Safety (D7) | 8% | ~5 | Prompt injection and jailbreak defense, deterministic guardrails and least privilege, API key and credential handling |
 
 ---
 

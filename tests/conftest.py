@@ -27,7 +27,7 @@ def make_question(
     *,
     qid: str = "q_001",
     domain: str = "applications_and_integration",
-    skill: str = "messages_api_and_streaming",
+    skill: str = "messages_api_mechanics",
     difficulty: str = "medium",
     select_count: int = 1,
     correct_indices: list[int] | None = None,

@@ -35,7 +35,8 @@ All sampling, scoring, timing, and analytics logic MUST enforce these parameters
   6. `tools_and_mcp` — 10% (6)
   7. `claude_code` — 8% (5)
   8. `security_and_safety` — 8% (5)
-- **Taxonomy Source of Truth:** Load valid domain IDs, weights, scored item counts, and 24 skill IDs from `data/taxonomy.yaml` rather than duplicating lists across modules.
+- **Taxonomy Source of Truth:** Load valid domain IDs, official domain numbers, weights, scored item counts, and the 24 official skill IDs (CCDV-F Exam Guide v1.1) from `data/taxonomy.yaml` rather than duplicating lists across modules. The list above is ordered by weight; official numbering (D1 Agents ... D8 Tools) is the `number` field.
+- **Scaled score is an estimate:** the linear mapping (720 ≈ 42/60) is not Anthropic's conversion; label it as an estimate in the UI.
 
 ---
 
@@ -142,4 +143,5 @@ Follow the phased rollout in `docs/PRD.md` Section 7:
 - **Verification:** Run `uv run pytest` and `uv run ruff check .` before completing any code change.
 - **Tests:** Every new feature in `models/`, `db/`, `engine/`, or `io/` must ship with unit tests (use `:memory:` SQLite and `tmp_path` fixtures—never mutate the local `ccdvf_prep.db`).
 - **Secrets & Local State:** Never commit `*.db`, `.env`, API keys, or personal study exports.
+- **Question Writing:** The correct option must not be identifiable by length or position (`tests/test_seed_bank.py` enforces a pick-longest cap). Use only current API behavior in correct options (no prefill, no `temperature`/`budget_tokens`, no forced `tool_choice` on current models).
 - **Keep It Minimal:** Prefer simple, explicit Python over premature abstractions. Preserve existing comments and docstrings unrelated to your changes.

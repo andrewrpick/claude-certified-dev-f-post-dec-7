@@ -1,15 +1,15 @@
 ---
-title: "Domain 5: Eval, Testing, and Debugging (10%)"
+title: "Domain 4: Eval, Testing, and Debugging (10%)"
 domain: eval_testing_and_debugging
 summary: "Golden datasets, deterministic behavioral assertions, calibrated LLM-as-judge rubrics, and systematic failure mode analysis."
 ---
 
-# Domain 5: Eval, Testing, and Debugging (10%)
+# Domain 4: Eval, Testing, and Debugging (10%)
 
 > **Exam Weight:** 10% (~6 scored items on the post-December 7, 2026 Version 1.1 blueprint).  
 > **Core Theme:** Treat LLM and agent quality as a disciplined engineering loop—start with deterministic assertions, calibrate LLM judges against held-out human labels, measure reliability honestly under non-determinism, and trace failures to their first root cause before tuning prompts or swapping models.
 
-<!-- skill: golden_sets_and_behavioral_assertions -->
+<!-- skill: evaluation_design -->
 
 ## Golden Datasets and Deterministic Behavioral Assertions
 
@@ -67,8 +67,6 @@ When running $k$ independent trials per task on stochastic models, choose the me
 - **Exam Trap — Trusting `pass@k` for single-shot production agents:** A config with high `pass@5` (95%) can still have terrible `pass^5` (e.g., if per-run success $p = 0.6$, `pass@5 ≈ 99%` while `pass^5 ≈ 7.8%`). Always use `pass^k` (or per-trial consistency) when reliability on every run matters.
 - **Exam Trap — Outcome-only assertions producing false positives:** Checking only `status == "resolved"` misses cases where the agent skipped mandatory policy checks or took unauthorized actions to reach that state.
 - **Exam Trap — Unweighted overall accuracy on imbalanced traffic:** A 95% overall pass rate can conceal a 40% failure rate on a 5% high-risk compliance slice.
-
-<!-- skill: calibrated_llm_as_judge -->
 
 ## Calibrated LLM-as-Judge Rubrics and Grader Validation
 
@@ -134,7 +132,7 @@ An LLM-as-judge is not ground truth—it is a noisy classifier whose prompts, sc
 - **Exam Trap — Celebrating 95% raw judge accuracy on rare failures:** Always inspect the confusion matrix, `FAIL`-class recall/precision, and Cohen's $\kappa$.
 - **Exam Trap — Reporting agreement on the tuning set:** Judge prompt iteration overfits small labeled sets just like system prompt iteration; always verify on a held-out human-labeled split.
 
-<!-- skill: failure_mode_analysis -->
+<!-- skill: failure_mode_diagnosis -->
 
 ## Systematic Failure Mode Taxonomy and Regression Debugging
 
@@ -169,10 +167,10 @@ To reproduce production incidents reliably, logging only `(user_prompt, final_re
 ```json
 {
   "trace_id": "tr_9f8a21c",
-  "model_snapshot": "claude-sonnet-4-5-20250929",
+  "model_snapshot": "claude-sonnet-5-5",
   "system_prompt_sha256": "a4c91e...",
   "tool_schema_version": "v2.4",
-  "params": { "temperature": 0.0, "max_tokens": 2048, "effort": "medium" },
+  "params": { "max_tokens": 2048, "effort": "medium", "thinking": "adaptive" },
   "retrieved_doc_ids": ["warranty_2024_v1"],
   "steps": [
     { "step": 1, "tool": "lookup_customer", "input": {"name": "O'Connor"}, "output": {"error": "SQL syntax near 'Connor'"} },

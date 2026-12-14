@@ -14,12 +14,12 @@ def test_readiness_trend_heatmap_and_pacing_flag(mem_db: sqlite3.Connection) -> 
     q_app = make_question(
         qid="q_app",
         domain="applications_and_integration",
-        skill="messages_api_and_streaming",
+        skill="messages_api_mechanics",
     )
     q_sec = make_question(
         qid="q_sec",
         domain="security_and_safety",
-        skill="prompt_injection_and_guardrails",
+        skill="prompt_injection_and_jailbreak_defense",
     )
     upsert_questions(mem_db, [q_app, q_sec])
 

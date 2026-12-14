@@ -19,7 +19,7 @@ from typing import Any
 from ccdvf_prep.blueprint import get_domain_map, get_domain_skills_map
 from ccdvf_prep.models import Question, QuestionBank, utc_now_iso
 
-DEFAULT_MODEL = "claude-sonnet-4-5"
+DEFAULT_MODEL = "claude-opus-5-5"
 
 DRAFT_TOOL_SCHEMA: dict[str, Any] = {
     "name": "emit_question_bank",
@@ -99,7 +99,13 @@ def build_prompt(
         "in stem_md) when count >= 3.\n"
         "3. Provide a detailed per-option rationale for EVERY option explaining why the correct "
         "option(s) work and why each distractor is wrong.\n"
-        "4. Return your output strictly via the `emit_question_bank` tool."
+        "4. Make every distractor plausible and about the same length as the correct "
+        "option; the correct option must not be the longest option more often than chance, "
+        "and the correct index must vary across questions.\n"
+        "5. Use only current API behavior (for example: no assistant prefill, no "
+        "`temperature` or `budget_tokens` on current models, no forced `tool_choice` on "
+        "Claude Opus 5.5 or Sonnet 5.5). Never make a stale behavior the correct answer.\n"
+        "6. Return your output by calling the `emit_question_bank` tool exactly once."
     )
 
 
@@ -205,13 +211,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     client = anthropic.Anthropic()
-    response = client.messages.create(
+    # Forced tool_choice ("tool"/"any") returns HTTP 400 on current models, so use "auto"
+    # and require the tool call in the prompt. Stream because the output can be long.
+    with client.messages.stream(
         model=args.model,
-        max_tokens=8192,
+        max_tokens=16000,
         tools=[DRAFT_TOOL_SCHEMA],
-        tool_choice={"type": "tool", "name": "emit_question_bank"},
+        tool_choice={"type": "auto"},
         messages=[{"role": "user", "content": prompt}],
-    )
+    ) as stream:
+        response = stream.get_final_message()
+
+    if response.stop_reason in ("max_tokens", "refusal"):
+        print(
+            f"Error: generation stopped early (stop_reason={response.stop_reason}). "
+            "Try a smaller --count.",
+            file=sys.stderr,
+        )
+        return 1
 
     raw_questions: list[dict[str, Any]] | None = None
     for block in response.content:

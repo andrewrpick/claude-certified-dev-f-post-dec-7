@@ -24,6 +24,8 @@ from ccdvf_prep.engine.sampler import (
     MockExamItem,
     MockReadiness,
     check_mock_readiness,
+    count_mock_overlap,
+    get_mock_seen_question_ids,
     sample_mock_exam,
 )
 from ccdvf_prep.engine.scorer import (
@@ -51,8 +53,10 @@ __all__ = [
     "check_mock_readiness",
     "compute_domain_priorities",
     "compute_scaled_score",
+    "count_mock_overlap",
     "evaluate_mock_attempts",
     "get_domain_heatmap",
+    "get_mock_seen_question_ids",
     "get_pacing_breakdown",
     "get_prioritized_review_queue",
     "get_readiness_trend",

@@ -1,15 +1,15 @@
 ---
-title: "Domain 6: Tools and MCP (10%)"
+title: "Domain 8: Tools and MCP (10%)"
 domain: tools_and_mcp
 summary: "Tool descriptions and structured error recovery, client vs. server tool orchestration, and MCP transports (stdio/HTTP) and authentication."
 ---
 
-# Domain 6: Tools and MCP (10%)
+# Domain 8: Tools and MCP (10%)
 
 > **Exam Weight:** 10% (~6 scored items on the post-December 7, 2026 Version 1.1 blueprint).  
 > **Core Theme:** Reliable tool-using agents depend on unambiguous tool contracts, actionable error recovery, clear boundaries between client-executed and Anthropic server-executed tools, and secure, properly architected Model Context Protocol (MCP) integrations.
 
-<!-- skill: tool_design_and_error_recovery -->
+<!-- skill: tool_design_and_response_shaping -->
 
 ## Tool Descriptions, Input Schemas, and Structured Error Recovery
 
@@ -62,8 +62,8 @@ When a tool fails, return a `tool_result` block with `"is_error": true` and **ac
 | `tool_choice` Setting | Behavior | Key Caution |
 | :--- | :--- | :--- |
 | `{"type": "auto"}` | Default; Claude chooses text or 0+ tool calls. | Use on follow-up turns after receiving tool results. |
-| `{"type": "any"}` | Forces Claude to invoke *at least one* provided tool. | Do not leave set on Turn 2 if you want a final prose answer. |
-| `{"type": "tool", "name": "record_invoice_fields"}` | Forces a specific tool by name. | **Reset** to `auto` or `none` on the next turn after `tool_result` or Claude will loop forever on that tool. |
+| `{"type": "any"}` | Forces Claude to invoke *at least one* provided tool. | Returns HTTP 400 on Claude Opus 5.5, Sonnet 5.5, and Fable 5.1/5.2, and whenever thinking is on. Do not leave set on Turn 2 on models that accept it. |
+| `{"type": "tool", "name": "record_invoice_fields"}` | Forces a specific tool by name (same HTTP 400 limits as `any`). | **Reset** to `auto` or `none` on the next turn after `tool_result` or Claude will loop forever on that tool. |
 | `{"type": "none"}` | Disables all tool calls for this turn. | Ideal for forcing final synthesis after tools finish. |
 
 **Parallel Tool Calls Protocol:** When Claude emits multiple `tool_use` blocks in a single assistant turn (e.g., querying Q3 revenue for 3 regions in parallel):
@@ -71,13 +71,14 @@ When a tool fails, return a `tool_result` block with `"is_error": true` and **ac
 - All `tool_result` blocks must appear **before** any trailing user `text` blocks in that `user` message.
 - Missing even one `tool_use_id` or splitting results across separate user turns returns a `400 invalid_request_error`.
 
+**On current models,** forced `tool_choice` is not available: use `auto` with `strict: true` and a clear description and prompt, or use structured outputs (`output_config.format`) when you only need a JSON shape.
+
 ### Exam Traps
+- **Exam Trap — Forced `tool_choice` on a current model:** `any` or `tool` returns HTTP 400 on Claude Opus 5.5 and Sonnet 5.5; forcing a call also never fixes a wrong argument (see the official sample on `get_order_status`).
 - **Exam Trap — Forgetting to reset forced `tool_choice`:** Setting `tool_choice: {"type": "tool", "name": "..."}` on Turn 1 is correct to force extraction, but leaving it unchanged on Turn 2 prevents Claude from producing a final text response (use `{"type": "none"}` or `{"type": "auto"}` on Turn 2).
 - **Exam Trap — Vague errors on policy denials causing infinite retries:** Always distinguish retryable input errors from non-retryable authorization/policy errors in `is_error: true` tool results.
 - **Exam Trap — Partial or out-of-order `tool_result` blocks:** Every parallel `tool_use_id` must have a corresponding `tool_result` in the immediately following `user` message, placed ahead of any text content.
 - **Exam Trap — Auto-generating 1:1 tools from raw REST endpoints:** Causes context bloat and selection confusion; consolidate into task-oriented tools with crisp descriptions and `additionalProperties: false`.
-
-<!-- skill: client_vs_server_tools -->
 
 ## Client-Executed vs. Server-Executed Tool Orchestration
 
@@ -111,7 +112,7 @@ messages = [{"role": "user", "content": user_prompt}]
 
 while True:
     response = client.messages.create(
-        model="claude-sonnet-4-5-20250929",
+        model="claude-sonnet-5-5",
         max_tokens=4096,
         tools=[
             {
@@ -156,7 +157,7 @@ while True:
 - **Exam Trap — Attempting to execute `server_tool_use` on the client:** In hybrid turns containing both `server_tool_use` and client `tool_use`, your app must dispatch **only** `block.type == "tool_use"`.
 - **Exam Trap — Combining `allowed_domains` and `blocked_domains` on `web_search`:** These two filters are mutually exclusive; specify only one.
 
-<!-- skill: mcp_transport_and_auth -->
+<!-- skill: mcp_server_development_and_integration -->
 
 ## MCP Servers, `stdio` vs. HTTP Transports, and Authentication
 
@@ -228,6 +229,32 @@ Never commit static personal API tokens into a shared repository's `.mcp.json`. 
 - **Exam Trap — Scaling stateful Streamable HTTP servers behind naive round-robin load balancers:** Once `initialize` returns an `Mcp-Session-Id`, subsequent requests hitting another replica fail unless session state is shared (Redis/DB), routed via `Mcp-Session-Id` sticky affinity, or redesigned as stateless.
 - **Exam Trap — Skipping `notifications/initialized` or calling unadvertised capabilities:** Clients must finish the handshake with `notifications/initialized` and honor the server's `InitializeResult.capabilities`.
 
+<!-- skill: capability_mechanism_selection -->
+
+## Capability Mechanism Selection: Built-in Tools, Custom Tools, Skills, or MCP
+
+Choose by **where the capability must live, who maintains it, and how Claude discovers it.**
+
+| Mechanism | Use when | Avoid when |
+| :--- | :--- | :--- |
+| Built-in / server tools (web search, web fetch, code execution) | Anthropic hosts the capability and public data is enough | The target is on a private network (server tools cannot reach it) |
+| Custom client tool | One app needs an action that your code runs (DB write, internal API) | The same integration must serve several clients (duplicate code drifts) |
+| Skill | Packaged know-how: procedures, templates, scripts; loaded on demand from its description | It needs a live connection to an external system that Claude cannot already reach |
+| MCP server | One integration maintained by its owner and used from many MCP clients (Claude Code, Desktop, Agent SDK) | A one-off action inside a single app |
+| `CLAUDE.md` / Rules file | Conventions that apply to most sessions in a repo | Rarely used procedures (they cost context in every session) |
+
+### MCP Primitives
+- **Tools:** actions that the model calls (`create_ticket`).
+- **Resources:** data that the application attaches as context (a schema document).
+- **Prompts:** reusable templates that a user picks (a "triage incident" template).
+
+### Response Shaping
+Return the minimum the model needs to decide: the key fields, a page of results, and readable identifiers, with a separate call for detail. Full 60-field records waste tokens and cause wrong choices.
+
+- **Exam Trap:** Web fetch or web search cannot reach an internal host; a private API needs a client tool or an MCP server.
+
+---
+
 <!-- section: exam_traps -->
 
 ## Quick-Review Reference & Exam Traps
@@ -260,7 +287,7 @@ Never commit static personal API tokens into a shared repository's `.mcp.json`. 
 
 ### High-Yield Domain 6 Exam Traps Checklist
 - **Tool definitions drive routing:** Disambiguate overlapping tools with explicit "use when / do NOT use when" descriptions, enforce `enum` + `additionalProperties: false` (+ `strict: true`), and consolidate bloated 1:1 REST endpoints.
-- **Always reset forced `tool_choice` after Turn 1** (`auto` or `none` on Turn 2), and return **every parallel `tool_use_id`** in the next `user` message before any text block.
+- **Avoid forced `tool_choice` on current models (HTTP 400); on older models, reset it after Turn 1** (`auto` or `none` on Turn 2), and return **every parallel `tool_use_id`** in the next `user` message before any text block.
 - **Label non-retryable tool errors clearly** inside `is_error: true` tool results so Claude escalates instead of looping.
 - **Never strip server-tool blocks** (`server_tool_use`, `*_tool_result`, citations) from assistant message history, and handle `stop_reason: "pause_turn"` by re-calling the API with history intact.
 - **On MCP `stdio`, log only to `stderr`**; on remote **Streamable HTTP**, use OAuth 2.1 + PKCE + RFC 9728/8707 and protect `Mcp-Session-Id` across replicas.
